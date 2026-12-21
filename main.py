@@ -255,4 +255,34 @@ async def chat(turn: Turn):
     )
 
 
+@app.get("/api/events")
+async def events():
+    import asyncio, json
+
+    token = bearer.get()
+
+    async def changes():
+        last = None
+        while True:
+            with c.user(token) as s:
+                o = next(reversed(s["orders"].values()), None)
+            current = (o["order_id"], c.status(o)) if o else None
+            if current and current != last:
+                yield (
+                    "data: "
+                    + json.dumps(dict(order_id=current[0], status=current[1]))
+                    + "\n\n"
+                )
+                last = current
+            else:
+                yield ": ping\n\n"
+            await asyncio.sleep(4)
+
+    return StreamingResponse(
+        changes(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 app.mount("/", mcp)
