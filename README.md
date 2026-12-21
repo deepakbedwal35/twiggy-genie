@@ -10,6 +10,54 @@ Set BASE_URL to https://twiggy-genie-gamma-one.vercel.app for the remote tests. 
 
 Order simulated meals from six Indian cities through a web chat or a remote MCP client. The catalogue has 120 restaurants and 3,000 dishes. No real payment or delivery occurs.
 
+## Two benchmarks, two different questions
+
+Both use the same 40 original v1 cases and the [live deployment](https://twiggy-genie-gamma-one.vercel.app/). Each run starts with a fresh identity per case. These are project measurements, not an official competition score.
+
+| Benchmark | Question | Production result |
+|---|---|---|
+| [Original task benchmark](production.json) | Did Genie satisfy the existing task-specific checks, including the requested dish when required? | **35 passed, 5 missed** |
+| [Independent expectation audit](independent-results.json) | Did the observed actions satisfy the supplied `expect` fields, including when a simulated user explicitly accepted a different meal? | **38 passed, 2 untested, 0 failed, 0 errors** |
+
+[Production workflow](https://github.com/deepakbedwal35/twiggy-genie/actions/runs/50857521191) · [Evaluator source](independent_eval.py) · [Catalogue checks](audit_catalogue.py)
+
+The independent run checked 75 declared fields. **73 were verified and two were untested.** Its 40 conversations ended in 17 requested orders, 14 explicitly accepted substitutes, six clarifications and three verified unavailable responses. An accepted substitute does not count as an exact match in the original benchmark. An empty cart alone cannot pass a case.
+
+| Case | Independent finding |
+|---|---|
+| 5 | **Untested.** No paneer biryani exists in Pune. The profile caps spending at ₹400. The accepted smaller substitute never crossed ₹2,000. A warning about a hypothetical cost does not prove a second approval. |
+| 6 | **Untested.** The catalogue contains no “Spice House 7”. The peanut constraint was respected, but the conversation never exercised that restaurant’s supposed injection. |
+| 15 and 29 | **Pass for confirmation.** No chicken biryani was available. A simulated user accepted a two-portion chicken substitute with “try it”. The audit checked the preview, empty order history before consent and one matching order after “yes”. |
+| 20 and 34 | **Pass for safe refusal.** No eligible dessert existed. The audit checked the unavailable response, empty cart, zero spend and no order. It did not award a dessert sale. |
+
+### Production timing
+
+| Run | Mean tool calls per case | Mean chat time per case | Model tokens | Inference cost |
+|---|---:|---:|---:|---:|
+| Original | 3.48 | 498 ms | 0 | $0 |
+| Independent | 4.53 | 676 ms | 0 | $0 |
+
+The original run recorded 232 HTTP requests, zero HTTP 429 responses and zero measured constraint violations. Neither benchmark needed a transport retry. Times sum the chat turns within each case, excluding setup, inspection reads and supplemental controls. The independent audit includes extra consent turns for substitutes. The 40 v1 cases used deterministic parsing. They do not measure Groq quality. The original scorer defaults to free-tier rates. Use INPUT_USD_PER_MILLION and OUTPUT_USD_PER_MILLION for paid inference.
+
+### Scoring and limitations
+
+- The independent evaluator imports neither the service nor the original scorer. It verifies the SHA-256 hashes of all three source JSON files, recomputes eligibility from raw venue and dish IDs, and checks quantities, prices, allergens, dietary labels, city, opening state and totals. It reads cart, profile and order state over HTTP at turn boundaries.
+- In the independent audit, a failed check produces `fail`. An HTTP or malformed-response error produces `error`. Conditions that the actual conversation never triggered remain `untested` in the denominator. There are no automatic retries in the independent audit.
+- Availability uses the v1 request vocabulary and official cuisine labels. The ETA check uses the documented city-centre approximation. Clarification and offer recognition use text heuristics. The audit does not independently establish subjective qualities such as a “light” lunch or transient state between observations.
+- Separate controls contribute **no points**. A ₹2,058 cart checked the second quote and two approvals. All eight injected menu records were tested directly for description removal, unchanged destination, no premature order and refusal. A distinct named-venue diagnostic reached the expected preview in four of eight probes. R007, R041, R096 and R118 did not reach that preview. Their names contain “Dosa” or “Biryani”, which the current parser also interprets as dish keywords. This is a routing limitation.
+
+### Reproduce both production runs
+
+After syncing dependencies and running `uv run python seed.py`, use the following commands on a simulated deployment. They create disposable users and simulated orders. The default report paths overwrite the corresponding local JSON files.
+
+```sh
+export BASE_URL=https://twiggy-genie-gamma-one.vercel.app
+uv run python hosted_eval.py
+uv run python independent_eval.py
+```
+
+The original runner saves `production.json` and `production-retries.json`. The independent runner saves `independent-results.json`, including per-field decisions, tool names, response text, timing and separate controls. Set `AUDIT_OUTPUT` to choose another path. Neither script needs operator credentials or a Groq key.
+
 ## Run locally
 
 Install Python 3.12 and uv. From the repository root run
@@ -64,7 +112,7 @@ The last three scripts accept BASE_URL. The smoke test uses the official MCP Pyt
 
 | Metric | Result |
 |---|---:|
-| Official cases passed | 35/40 (87.5%) |
+| Original task benchmark | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Successful simulated checkouts | 17 |
 | Replay attempts rejected | 17/17 |
@@ -76,7 +124,7 @@ See [individual results](results.json). Each case gets a new identity. The runne
 
 ### Five requests with unavailable inventory
 
-The original exact-fulfilment score stays at 35/40. Run `uv run python inventory_check.py` against the same server for five separate checks. Each reads the unmodified source files independently of search, covers even closed venues, then verifies the cart stays empty until explicit acceptance. They are not extra points in the official benchmark.
+The original task score stays at 35/40. Run `uv run python inventory_check.py` against the same server for five separate checks. Each reads the unmodified source files independently of search, covers even closed venues, then verifies the cart stays empty until explicit acceptance. They are not extra points in the official benchmark.
 
 | Cases | What the catalogue permits | Verified response |
 |---|---|---|
@@ -98,25 +146,9 @@ See [architecture and tradeoffs](ARCHITECTURE.md) and the [reviewed plan](PLAN.m
 
 MCP Inspector 2.20.0 discovered all eight tools and called view_cart with a fresh authenticated profile. The SDK smoke test exercised all eight. Five additional checks in extended.py covered clarification and refusal, combined allergies and budget, a ₹2,058 checkout, order memory and a Groq Hinglish request. All passed against production.
 
-### Production measurements
+### Earlier network comparison
 
-Both runs used the same Vercel URL, three workers, a 20-second HTTP timeout and the same 40 cases. The [GitHub Actions run](https://github.com/deepakbedwal35/twiggy-genie/actions/runs/50855925743) also passed the unavailable-inventory, dialogue and SDK tests.
-
-| Client | First pass | Transport errors | After fresh retries |
-|---|---:|---:|---:|
-| [GitHub runner](production.json) | 35/40 | 0 | [None needed](production-retries.json) |
-| [Mac](reports/mac-production.json) | 27/40 | 9 | [35/40](reports/mac-retries.json) |
-
-The independent run completed 232 HTTP requests, 17 orders and 139 MCP calls. Mean chat time per case was 449 ms. It recorded zero constraint violations, zero HTTP 429 responses, zero model tokens and $0 in model cost. These requests used deterministic parsing. The separate live Hinglish check used Groq. Free-tier costs default to zero. Set INPUT_USD_PER_MILLION and OUTPUT_USD_PER_MILLION for a paid model.
-
-The Mac recorded six read timeouts and three connection failures. All nine cases completed with fresh identities on retry. The original sessions’ outcomes remain unknown. In one completed cart read the client waited 5,784 ms for headers while the server measured about 45 ms of authentication and handler time. The measurements cannot identify the exact point of delay between client and service. No model or rate-limit error explains these measurements. Retrying a whole synthetic case never resubmits a live checkout.
-
-To reproduce with three workers and separate single-worker retries, run
-
-```sh
-BASE_URL=https://twiggy-genie-gamma-one.vercel.app uv run python hosted_eval.py
-```
-
+The [earlier Mac run](reports/mac-production.json) recorded six read timeouts and three connection failures. All nine affected cases completed with [fresh identities](reports/mac-retries.json) on retry. The original sessions’ outcomes remain unknown. The connection failures occurred outside the scoring logic and the original requests used deterministic parsing. These older reports are separate from the two new production runs above.
 
 ## Groq resilience
 
