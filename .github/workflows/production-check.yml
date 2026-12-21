@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/production-check.yml, hosted_eval.py]
+    paths: [.github/workflows/production-check.yml, hosted_eval.py, independent_eval.py, audit_catalogue.py]
 permissions:
   contents: read
 jobs:
@@ -24,8 +24,10 @@ jobs:
           uv run python seed.py
       - name: Run original 40 intents on the public deployment
         run: |
-          rm -f production.json production-retries.json
+          rm -f production.json production-retries.json independent-results.json
           uv run python hosted_eval.py
+      - name: Run independent expectation audit on fresh identities
+        run: uv run python independent_eval.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -33,6 +35,7 @@ jobs:
           path: |
             production.json
             production-retries.json
+            independent-results.json
           if-no-files-found: error
       - name: Verify no transport or constraint failures
         run: |
