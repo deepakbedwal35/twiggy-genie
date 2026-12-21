@@ -26,41 +26,53 @@ class Intent(BaseModel):
 
 
 async def groq(text, emit):
-    if not os.getenv("GROQ_API_KEY"):
-        return None
+    keys = dict.fromkeys(
+        os.getenv("GROQ_API_KEY" + suffix) for suffix in ("", "1", "2")
+    )
+    for key in filter(None, keys):
+        try:
+            return await extract(text, emit, key)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in (401, 403, 408, 500, 502, 503, 504):
+                break
+        except httpx.TransportError:
+            continue
+        except (ValueError, KeyError, IndexError, TypeError):
+            break
+    emit(dict(notice="Groq unavailable. Try a dish name or cuisine."))
+    return None
+
+
+async def extract(text, emit, key):
     schema = Intent.model_json_schema()
-    try:
-        async with httpx.AsyncClient(timeout=12) as client:
-            r = await client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
-                json=dict(
-                    model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
-                    messages=[
-                        dict(
-                            role="system",
-                            content="Extract food preferences only. Translate Hinglish into English. Use core dish keywords. Never invent preferences or approve orders.",
-                        ),
-                        dict(role="user", content=text),
-                    ],
-                    tools=[
-                        dict(
-                            type="function",
-                            function=dict(name="preferences", parameters=schema),
-                        )
-                    ],
-                    tool_choice="required",
-                    temperature=0,
-                ),
-            )
-            data = r.raise_for_status().json()
-            emit(dict(usage=data["usage"]))
-            return Intent.model_validate_json(
-                data["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
-            )
-    except (ValueError, KeyError, IndexError, httpx.HTTPError, TypeError):
-        emit(dict(notice="Groq unavailable. Try a dish name or cuisine."))
-        return None
+    async with httpx.AsyncClient(timeout=8) as client:
+        r = await client.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": "Bearer " + key},
+            json=dict(
+                model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+                messages=[
+                    dict(
+                        role="system",
+                        content="Extract food preferences only. Translate Hinglish into English. Use core dish keywords. Never invent preferences or approve orders.",
+                    ),
+                    dict(role="user", content=text),
+                ],
+                tools=[
+                    dict(
+                        type="function",
+                        function=dict(name="preferences", parameters=schema),
+                    )
+                ],
+                tool_choice="required",
+                temperature=0,
+            ),
+        )
+        data = r.raise_for_status().json()
+        emit(dict(usage=data["usage"]))
+        return Intent.model_validate_json(
+            data["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
+        )
 
 
 def parse(t):
