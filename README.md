@@ -1,5 +1,9 @@
 # Twiggy Genie
 
+[Live demo](https://twiggy-genie-gamma-one.vercel.app/) · [API docs](https://twiggy-genie-gamma-one.vercel.app/docs) · [MCP endpoint](https://twiggy-genie-gamma-one.vercel.app/mcp)
+
+The deployed demo uses Vercel Hobby and Neon Postgres. Set BASE_URL to https://twiggy-genie-gamma-one.vercel.app for the remote tests. The MCP endpoint requires a bearer token and a Streamable HTTP client.
+
 Order simulated meals from six Indian cities through a web chat or a remote MCP client. The catalogue has 120 restaurants and 3,000 dishes. No real payment or delivery occurs.
 
 ## Run locally

@@ -45,7 +45,7 @@ async function ask(t){
  if(e.preview)key=e.preview.confirmation_id
  if(e.notice)put(trace,e.notice)
  if(e.delta)out.textContent+=e.delta
- if(e.order)key=''
+ if(e.order){key='';watch().catch(()=>{})}
  }
  out.scrollIntoView({block:'nearest'})
  }
@@ -76,12 +76,20 @@ async function init(){
  $('profile').textContent=p.city+' · Profile'
  $('prefs').textContent=p.diet+' · ₹'+p.budget+' budget · '+(p.allergens.length?'Avoiding '+p.allergens.join(', '):'No allergies set')
  await bag()
+ await watch()
+}
+let watching=false
+async function watch(){
+ if(watching)return
+ watching=true
+ try{
  let r=await fetch('/api/events',{headers:{Authorization:'Bearer '+token}})
  let buf=''
  for await(let part of r.body.pipeThrough(new TextDecoderStream())){
  let lines=(buf+part).split('\n');buf=lines.pop()
  for(let l of lines)if(l.startsWith('data: ')){let o=JSON.parse(l.slice(6));let text='Order '+o.order_id+' · '+o.status.replaceAll('_',' ');$('track').textContent=text;if(text!==last)put($('log'),text,'p','muted');last=text}
  }
+ }finally{watching=false}
 }
 init().catch(e=>put($('log'),e.message))
 </script></html>

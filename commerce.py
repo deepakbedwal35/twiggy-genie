@@ -122,7 +122,13 @@ def pool():
         os.environ["DATABASE_URL"],
         min_size=0,
         max_size=4,
-        kwargs={"prepare_threshold": None},
+        check=ConnectionPool.check_connection,
+        timeout=10,
+        kwargs={
+            "prepare_threshold": None,
+            "connect_timeout": 5,
+            "tcp_user_timeout": 8000,
+        },
     )
 
 

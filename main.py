@@ -1,4 +1,5 @@
 import os
+import asyncio
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dotenv import load_dotenv
@@ -11,6 +12,14 @@ import commerce as c
 
 load_dotenv()
 bearer = ContextVar("bearer")
+snapshot = ContextVar("authenticated_snapshot")
+
+
+def read_state(token):
+    with c.user(token, read=True) as state:
+        return state
+
+
 host = os.getenv("PUBLIC_HOST") or os.getenv(
     "VERCEL_PROJECT_PRODUCTION_URL", "localhost:8000"
 )
@@ -94,6 +103,8 @@ class Order(Cart):
 
 
 def run(op, args):
+    if op in {"search_restaurants", "get_menu", "view_cart", "track_order"}:
+        return c.act(snapshot.get(), op, **args)
     with c.user(bearer.get()) as s:
         return c.act(s, op, **args)
 
@@ -200,8 +211,7 @@ async def auth(req: Request, call):
         h = req.headers.get("authorization", "")
         token = h[7:] if h.lower().startswith("bearer ") else ""
         try:
-            with c.user(token, read=True):
-                pass
+            snapshot.set(await asyncio.to_thread(read_state, token))
         except c.Reject:
             return JSONResponse(
                 {"detail": "Unauthorized"}, 401, headers={"WWW-Authenticate": "Bearer"}
@@ -295,8 +305,10 @@ async def events():
     async def changes():
         last = None
         while True:
-            with c.user(token, read=True) as s:
-                o = next(reversed(s["orders"].values()), None)
+            s = await asyncio.to_thread(read_state, token)
+            o = next(reversed(s["orders"].values()), None)
+            if not o:
+                return
             current = (o["order_id"], c.status(o)) if o else None
             if current and current != last:
                 yield (
@@ -307,6 +319,8 @@ async def events():
                 last = current
             else:
                 yield ": ping\n\n"
+            if current[1] in ("DELIVERED", "CANCELLED"):
+                return
             await asyncio.sleep(4)
 
     return StreamingResponse(
