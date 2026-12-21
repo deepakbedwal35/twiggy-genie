@@ -155,6 +155,25 @@ def setup():
             "CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,uid BIGINT,expires DOUBLE PRECISION)"
         )
 
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY, minute BIGINT, count INTEGER)"
+        )
+
+
+def permit(identity, limit=20):
+    minute = int(time.time() // 60)
+    with db() as conn:
+        conn.execute(sql("DELETE FROM attempts WHERE minute<?"), (minute - 1,))
+        n = conn.execute(
+            sql("""INSERT INTO attempts(bucket,minute,count) VALUES(?,?,1)
+          ON CONFLICT(bucket) DO UPDATE SET count=attempts.count+1 RETURNING count"""),
+            (key(f"{minute}:{identity}"), minute),
+        ).fetchone()[0]
+    return n <= limit
+
+
+dummy_hash = PasswordHasher().hash(secrets.token_urlsafe(32))
+
 
 def issue(profile=None, login=None):
     token = secrets.token_urlsafe(32)
@@ -174,12 +193,12 @@ def issue(profile=None, login=None):
             row = c.execute(
                 sql("SELECT id,pw FROM users WHERE email=?"), (email,)
             ).fetchone()
-            require(row, "Invalid login")
-            uid, h = row
+            uid, h = row or (None, dummy_hash)
             try:
                 PasswordHasher().verify(h, login.password)
             except VerifyMismatchError:
                 raise Reject("Invalid login")
+            require(row, "Invalid login")
         c.execute(
             sql("INSERT INTO tokens VALUES(?,?,?)"),
             (key(token), uid, time.time() + 86400),

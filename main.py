@@ -1,4 +1,6 @@
-import os
+import os, json
+from fastapi.responses import StreamingResponse
+from agent import Turn, stream
 from typing import Literal
 import asyncio
 from contextlib import asynccontextmanager
@@ -203,15 +205,8 @@ async def error(req, e):
 @app.middleware("http")
 async def auth(req: Request, call):
     if req.url.path in ("/api/login", "/api/signup"):
-        import time
-
-        key = (req.client.host if req.client else "unknown", int(time.time() // 60))
-        requests = getattr(app.state, "attempts", {})
-        if len(requests) > 1000:
-            requests = {k: v for k, v in requests.items() if k[1] == key[1]}
-        requests[key] = requests.get(key, 0) + 1
-        app.state.attempts = requests
-        if requests[key] > 20:
+        host = req.client.host if req.client else "unknown"
+        if not await asyncio.to_thread(c.permit, "auth:" + host):
             return JSONResponse({"detail": "Try again in a minute"}, 429)
     if req.url.path.startswith(("/mcp", "/api/")) and req.url.path not in (
         "/api/eval/token",
@@ -290,12 +285,12 @@ def health():
     return {"ready": True}
 
 
-from fastapi.responses import StreamingResponse
-from agent import Turn, stream
-
-
 @app.post("/api/chat")
 async def chat(turn: Turn):
+    if not await asyncio.to_thread(c.permit, "chat:" + bearer.get(), 40):
+        return JSONResponse(
+            {"detail": "Please wait a minute before sending more messages."}, 429
+        )
     return StreamingResponse(
         stream(
             bearer.get(),
@@ -308,7 +303,6 @@ async def chat(turn: Turn):
 
 @app.get("/api/events")
 async def events():
-    import asyncio, json
 
     token = bearer.get()
 

@@ -182,3 +182,12 @@ def test_unlisted_allergen(token):
         call(t, "search_restaurants")
     with pytest.raises(c.Reject):
         quote(t)
+
+
+def test_shared_throttle(token, monkeypatch):
+    monkeypatch.setattr(c.time, "time", lambda: 180)
+    assert c.permit("user-a", 1)
+    assert not c.permit("user-a", 1)
+    assert c.permit("user-b", 1)
+    monkeypatch.setattr(c.time, "time", lambda: 240)
+    assert c.permit("user-a", 1)
