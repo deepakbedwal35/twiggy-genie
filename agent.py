@@ -68,9 +68,15 @@ def parse(t):
         m = re.search(pattern, t)
         return int(m[1]) if m else default
 
+    t = (
+        t.replace("biryanis", "biryani")
+        .replace("dosas", "dosa")
+        .replace("kam teekha", "mild")
+        .replace("teekhi", "spicy")
+    )
     q = (
         2
-        if re.search(r"\b(two|do|2)\b", t)
+        if re.search(r"\b(two|2)\b|^do (?!not)", t)
         else number(r"\b(\d+)\s+(?:paneer|chicken|portions|plates)", 1)
     )
     i = Intent(
@@ -166,6 +172,12 @@ async def decide(token, turn, call, emit):
         return "Order placed. " + summary(o)
     with c.user(token) as state:
         state["stage"] = None
+        alternative = state.pop("alternative", None)
+    if t == "try it" and alternative:
+        await call("add_to_cart", dish_id=alternative[0], quantity=alternative[1])
+        with c.user(token) as state:
+            state["prefs"] = alternative[2]
+        return await preview()
     if t in ("no", "nope", "stop"):
         return "No order placed. Your cart is saved."
     if t in ("preview", "checkout", "check out"):
@@ -231,6 +243,8 @@ async def decide(token, turn, call, emit):
         return "Which dish or cuisine sounds good?"
     if edit:
         t = re.split(r" for | with ", t)[-1]
+    if re.search(r"\b(vegan|halal|kosher)\b", t):
+        return "The catalogue cannot verify that restriction. Can I help with another request?"
     i = parse(t)
     if not (
         i.dish
@@ -248,6 +262,7 @@ async def decide(token, turn, call, emit):
         ):
             return "Which dish or cuisine would you like?"
     if edit:
+        i.minutes = min(i.minutes, prefs.get("minutes", 9999))
         i.quantity = old["quantity"]
         i.max_total = min(i.max_total, prefs.get("max_total", 100000))
         i.avoid += prefs.get("avoid", [])
@@ -306,7 +321,32 @@ async def decide(token, turn, call, emit):
                 )
                 + " Would you like fewer portions?"
             )
-        return "I couldn’t find a safe match in your city within these limits. Would you like another dish?"
+        if i.restaurant:
+            return "I couldn’t find a safe match at that restaurant. Should I search other places?"
+        if not edit and not items and (i.dish or i.cuisine):
+            options = await call(
+                "search_restaurants",
+                max_price=remaining // i.quantity,
+                max_eta=i.minutes,
+            )
+            for venue in options["restaurants"]:
+                choices = (await call("get_menu", restaurant_id=venue["id"]))["dishes"]
+                for alt in sorted(choices, key=lambda d: -d["rating"]):
+                    price = alt["price"] * i.quantity
+                    if (
+                        price <= remaining
+                        and alt["eta_minutes"] <= i.minutes
+                        and c.allowed(alt, diet, avoid)
+                        and (not i.spicy or alt["spice_level"] >= 4)
+                    ):
+                        with c.user(token) as state:
+                            state["alternative"] = [
+                                alt["id"],
+                                i.quantity,
+                                i.model_dump(),
+                            ]
+                        return f"I couldn’t find a safe match. Would you like {i.quantity} × {alt['name']} for ₹{price} instead? Reply ‘try it’ to preview."
+        return f"I couldn’t find a safe match within ₹{remaining} in {p['city']}. Would you like another dish?"
     d = min(
         fits,
         key=lambda d: (
