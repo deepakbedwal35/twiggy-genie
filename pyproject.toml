@@ -1,0 +1,7 @@
+[project]
+name = "twiggy-genie"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = ["fastapi","mcp>=1.12,<2","uvicorn","httpx","argon2-cffi","email-validator"]
+[dependency-groups]
+dev = ["pytest","ruff"]
