@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!main.py
+!agent.py
+!commerce.py
+!seed.py
+!index.html

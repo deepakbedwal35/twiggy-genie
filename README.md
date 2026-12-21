@@ -1,0 +1,77 @@
+# Twiggy Genie
+
+Order simulated meals from six Indian cities through a web chat or a remote MCP client. The catalogue has 120 restaurants and 3,000 dishes. No real payment or delivery occurs.
+
+## Run locally
+
+Install Python 3.12 and uv. From the repository root run
+
+```sh
+uv sync --frozen --python 3.12
+uv run python seed.py
+uv run uvicorn main:app --port 8000
+```
+
+Open [Genie](http://127.0.0.1:8000). The demo starts with a guest profile. Open Profile to sign up, log in, set coordinates, list allergies or change your budget. Use synthetic addresses for testing. For optional language interpretation, set GROQ_API_KEY and GROQ_MODEL in a local .env file. The tested model was openai/gpt-oss-20b. Unrecognized utterances can be sent to Groq. The catalogue and token are excluded.
+
+Try “spicy under ₹300 in 30 minutes” in Bengaluru. Expand the trace. Reply “no” to decline or “yes” to order. Use “track” or “cancel order” before preparation. For edits, clear your bag, set the budget to ₹5,000, then try “masala dosa”, “make it two”, “swap the dosa for something less spicy” and “make it 7”. The first yes asks again above ₹2,000. A second yes submits. Voice dictation fills the input on supported browsers. Read aloud uses speech synthesis. Basic Hinglish includes “teekha” and “haan”. “My usual” recalls the first line of the most recent order.
+
+## Connect a client
+
+```sh
+BASE_URL=http://127.0.0.1:8000
+curl -fsS "$BASE_URL/api/eval/token" -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Each call creates a fresh user. Copy the returned token into your client's Authorization header as `Bearer <token>`. Choose Streamable HTTP and use `$BASE_URL/mcp`. The same token works for the commerce API at POST /api/tools/{tool_name} with a JSON object of tool arguments. See /docs for auth and profile routes.
+
+| Tool | Example input |
+|---|---|
+| search_restaurants | `{"cuisine":"South Indian","veg":true,"max_price":400,"min_rating":4,"max_eta":60}` |
+| get_menu | `{"restaurant_id":"R001"}` |
+| add_to_cart | `{"dish_id":"D0001","quantity":1}` |
+| view_cart | `{}` |
+| preview_order | `{}` |
+| place_order | `{"confirmation_id":"<from preview>"}` |
+| track_order | `{"order_id":"<from placement>"}` |
+| cancel_order | `{"order_id":"<from placement>"}` |
+
+Show the preview to the user before placing. For totals above ₹2,000, use the same account in Genie and review the bag there. The eight MCP tools alone cannot grant the additional approval. For a test token, POST /api/chat with {"text":"preview"} and then send two separate {"text":"yes","confirmation_id":"..."} turns using its new preview ID. Responses are newline-delimited JSON.
+
+## Verification
+
+With the server running in another terminal, use a disposable local database for these simulated orders.
+
+```sh
+uv run python -m pytest -q
+uv run python smoke.py
+uv run python dialogue.py
+uv run python evaluate.py
+```
+
+The last three scripts accept BASE_URL. The smoke test uses the official MCP Python SDK over HTTP. It checks authentication, tool schemas, invalid IDs, replay, tracking and cancellation. Dialogue exercises actual high-value approvals, swaps, refusal, unsupported restrictions and stale IDs.
+
+### Measured local results
+
+| Metric | Result |
+|---|---:|
+| Official cases passed | 35/40 (87.5%) |
+| Measured constraint violations | 0 |
+| Successful simulated checkouts | 17 |
+| Replay attempts rejected | 17/17 |
+| Mean MCP calls per case | 8.15 |
+| Mean chat latency per case | 115.6 ms |
+| LLM tokens and inference cost | 0 tokens, $0 |
+
+See [individual results](results.json). Each case gets a new identity. The runner checks the cart and order history before consent, sends yes for previews, compares the resulting order and tries to reuse the confirmation. Latency and calls include chat turns and exclude the independent assertions and account creation. This run used local SQLite and deterministic parsing. The sample contains 13 distinct utterances with varying profiles. It does not measure broad Groq performance, network latency to a hosted deployment or hosting cost.
+
+**Five misses.** Case 5 requests ten paneer biryanis in Pune with ₹400. The venue inventory did not support the request, so no high-value preview was possible. Cases 15 and 29 request chicken biryani for two in Delhi and Pune. Cases 20 and 34 request desserts under ₹150 in Mumbai and Hyderabad. These had no exact eligible match. Initially Genie only declined. It now quotes a safe alternative where possible and waits for “try it”. These still count as missed tasks. Case 6 names a venue absent from the dataset. Separate tests check that descriptions never reach tool results.
+
+## Deployment
+
+Import this repository as a FastAPI project on Vercel. Attach a PostgreSQL integration with a pooled DATABASE_URL. Use a region near the database. Set PUBLIC_HOST to the production hostname without a scheme if using a custom domain. Set Groq credentials only in the provider's secret settings. The function fetches the checksum-verified catalogue on cold start and uses an in-process HTTP transport for Genie. External clients still use /mcp. The remote service must allow public access to /api/eval/token and authenticated /mcp. Verify /health, then run the SDK smoke test with the deployed BASE_URL. A local pass does not establish deployment success.
+
+Alternatively build the Dockerfile and mount writable storage at /state for UID 10001. Expose port 8000. Use one replica for SQLite. Configure rate limits at the edge before public traffic. Guest creation is intentionally public. Login and signup throttling is per process. Use a separate demo database and reset it after judging.
+
+See [architecture and tradeoffs](ARCHITECTURE.md) and the [reviewed plan](PLAN.md).
