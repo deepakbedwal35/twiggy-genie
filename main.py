@@ -244,4 +244,15 @@ def health():
     return {"ready": True}
 
 
+from fastapi.responses import StreamingResponse
+from agent import Turn, stream
+
+
+@app.post("/api/chat")
+async def chat(turn: Turn):
+    return StreamingResponse(
+        stream(bearer.get(), turn), media_type="application/x-ndjson"
+    )
+
+
 app.mount("/", mcp)

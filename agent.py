@@ -1,0 +1,378 @@
+import asyncio, json, os, re, time
+import httpx
+from pydantic import BaseModel, Field
+from mcp import ClientSession
+from mcp.client.streamable_http import streamablehttp_client
+import commerce as c
+
+
+class Turn(BaseModel):
+    text: str = Field(min_length=1, max_length=800)
+    confirmation_id: str = ""
+
+
+class Intent(BaseModel):
+    dish: str = ""
+    cuisine: str = ""
+    restaurant: str = ""
+    quantity: int = Field(1, ge=1, le=100)
+    max_total: int = Field(100000, gt=0)
+    minutes: int = Field(9999, gt=0)
+    spicy: bool = False
+    mild: bool = False
+    vegetarian: bool = False
+    jain: bool = False
+    avoid: list[str] = []
+
+
+async def groq(text, emit):
+    if not os.getenv("GROQ_API_KEY"):
+        return None
+    schema = Intent.model_json_schema()
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            r = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
+                json=dict(
+                    model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+                    messages=[
+                        dict(
+                            role="system",
+                            content="Extract food preferences only. Translate Hinglish into English. Use core dish keywords. Never invent preferences or approve orders.",
+                        ),
+                        dict(role="user", content=text),
+                    ],
+                    tools=[
+                        dict(
+                            type="function",
+                            function=dict(name="preferences", parameters=schema),
+                        )
+                    ],
+                    tool_choice="required",
+                    temperature=0,
+                ),
+            )
+            data = r.raise_for_status().json()
+            emit(dict(usage=data["usage"]))
+            return Intent.model_validate_json(
+                data["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
+            )
+    except (ValueError, KeyError, IndexError, httpx.HTTPError, TypeError):
+        emit(dict(notice="Groq unavailable. Try a dish name or cuisine."))
+        return None
+
+
+def parse(t):
+    def number(pattern, default):
+        m = re.search(pattern, t)
+        return int(m[1]) if m else default
+
+    q = (
+        2
+        if re.search(r"\b(two|do|2)\b", t)
+        else number(r"\b(\d+)\s+(?:paneer|chicken|portions|plates)", 1)
+    )
+    i = Intent(
+        quantity=q,
+        max_total=number(r"(?:under|below|budget|within|max)\s*₹?\s*(\d+)", 100000),
+        minutes=number(r"(\d+)\s*min", 9999),
+        spicy="spicy" in t or "teekha" in t,
+        mild="light" in t or "mild" in t,
+        vegetarian=bool(
+            re.search(r"\bveg(etan|etarian)?\b", t.replace("non-veg", "nonveg"))
+        ),
+        jain="jain" in t,
+    )
+    for a in [
+        "peanut",
+        "tree nut",
+        "dairy",
+        "milk",
+        "egg",
+        "soy",
+        "gluten",
+        "shellfish",
+        "nut",
+    ]:
+        if re.search(
+            r"(?:without|no|allergic to|avoid)\s+" + a + r"|" + a + r"[ -]free", t
+        ):
+            i.avoid.append(a)
+    for cuisine in {r["cuisine"] for r in c.restaurants.values()}:
+        if cuisine.lower().rstrip("s") in t:
+            i.cuisine = cuisine
+    m = re.search(r"from (.+?)(?:,|$)", t)
+    if m:
+        i.restaurant = m[1]
+    for dish in [
+        "chicken biryani",
+        "paneer biryani",
+        "egg fried rice",
+        "prawn curry",
+        "dosa",
+        "paneer",
+        "biryani",
+        "pizza",
+        "idli",
+        "chicken",
+        "thali",
+        "dal",
+        "rice",
+        "samosa",
+        "prawn",
+    ]:
+        if dish in t:
+            i.dish = dish
+            break
+    return i
+
+
+def summary(b):
+    return (
+        ", ".join(f"{d['quantity']} × {d['name']}" for d in b["items"])
+        + f" · ₹{b['total']} · {b['eta_minutes']} min · {b['address']}, {b['city']}"
+    )
+
+
+async def decide(token, turn, call, emit):
+    t = turn.text.strip().lower().rstrip(".!")
+    with c.user(token) as s:
+        p = s["profile"]
+        last = next(reversed(s["orders"]), None)
+        v = s["preview"]
+        stage = s.get("stage")
+        prefs = s.get("prefs", {})
+
+    async def preview():
+        b = await call("preview_order")
+        with c.user(token) as state:
+            state["stage"] = [b["confirmation_id"], 1]
+        emit(dict(preview=b))
+        return summary(b) + ". Place this order? Reply yes to confirm."
+
+    if t in ("yes", "haan", "ha", "confirm", "yes please"):
+        k = turn.confirmation_id
+        if not k or not v or v["confirmation_id"] != k or not stage or stage[0] != k:
+            return "Please preview your cart first."
+        if v["requires_second_approval"]:
+            with c.user(token) as state:
+                if stage[1] == 1:
+                    state["stage"] = [k, 2]
+                    return "This exceeds ₹2,000. Reply yes again to approve the full amount."
+                c.act(state, "approve", confirmation_id=k)
+        o = await call("place_order", confirmation_id=k)
+        emit(dict(order=o))
+        return "Order placed. " + summary(o)
+    with c.user(token) as state:
+        state["stage"] = None
+    if t in ("no", "nope", "stop"):
+        return "No order placed. Your cart is saved."
+    if t in ("preview", "checkout", "check out"):
+        return await preview()
+    if t.startswith(("track", "cancel order", "cancel my order")):
+        if not last:
+            return "No previous order found."
+        o = await call(
+            "track_order" if t.startswith("track") else "cancel_order", order_id=last
+        )
+        emit(dict(order=o))
+        return o["status"].replace("_", " ").title()
+    cart = await call("view_cart")
+    items = cart["items"]
+    if t in ("cart", "show cart"):
+        return summary(cart) if items else "Your cart is empty."
+    if t in ("clear", "clear cart"):
+        for d in items:
+            await call("add_to_cart", dish_id=d["id"], quantity=0)
+        return "Cart cleared."
+    if "usual" in t:
+        if not last:
+            return "What would you like for your first order?"
+        d = s["orders"][last]["items"][0]
+        await call("add_to_cart", dish_id=d["id"], quantity=d["quantity"])
+        return await preview()
+    edit = t.startswith(
+        ("make it", "change quantity", "swap", "replace", "remove", "less spicy")
+    )
+    if edit and not items:
+        return "Which dish would you like to start with?"
+    targets = [
+        d
+        for d in items
+        if any(w in t.split() for w in d["name"].lower().split() if len(w) > 3)
+    ]
+    if edit and len(targets or items) != 1:
+        return "Which cart item should I change?"
+    old = (targets or items or [None])[0]
+    if t.startswith("remove"):
+        b = await call("add_to_cart", dish_id=old["id"], quantity=0)
+        return await preview() if b["items"] else "Cart emptied."
+    if t.startswith(("make it", "change quantity")) and "spicy" not in t:
+        n = next(
+            (
+                j
+                for j, w in enumerate(["zero", "one", "two", "three", "four", "five"])
+                if w in t.split()
+            ),
+            None,
+        )
+        if n is None and t.split()[-1].isdigit():
+            n = int(t.split()[-1])
+        if not n:
+            return "How many portions would you like?"
+        if cart["total"] + (n - old["quantity"]) * old["price"] > prefs.get(
+            "max_total", p["budget"]
+        ):
+            return "That exceeds your meal budget. Would you like fewer portions?"
+        await call("add_to_cart", dish_id=old["id"], quantity=n, set_quantity=True)
+        return await preview()
+    if t in ("something nice", "something", "food", "anything", "hi", "hello"):
+        return "Which dish or cuisine sounds good?"
+    if edit:
+        t = re.split(r" for | with ", t)[-1]
+    i = parse(t)
+    if not (
+        i.dish
+        or i.cuisine
+        or i.restaurant
+        or i.jain
+        or i.spicy
+        or i.vegetarian
+        or edit
+        or "dinner" in t
+    ):
+        i = await groq(t, emit)
+        if not i or not (
+            i.dish or i.cuisine or i.restaurant or i.jain or i.spicy or i.vegetarian
+        ):
+            return "Which dish or cuisine would you like?"
+    if edit:
+        i.quantity = old["quantity"]
+        i.max_total = min(i.max_total, prefs.get("max_total", 100000))
+        i.avoid += prefs.get("avoid", [])
+        i.jain |= prefs.get("jain", False)
+        i.vegetarian |= prefs.get("vegetarian", False)
+    avoid = c.Profile(**(p | dict(allergens=i.avoid))).allergens
+    diet = "jain" if i.jain else "veg" if i.vegetarian else "nonveg"
+    remaining = (
+        min(i.max_total, p["budget"])
+        - cart["total"]
+        + (old["price"] * old["quantity"] if edit else 0)
+    )
+    results = await call(
+        "search_restaurants",
+        query=i.restaurant or i.dish,
+        cuisine=i.cuisine,
+        max_eta=i.minutes,
+    )
+    candidates = []
+    for r in results["restaurants"]:
+        if i.restaurant and r["name"].lower() != i.restaurant.lower():
+            continue
+        if (
+            items
+            and (not edit or len(items) > 1)
+            and r["id"] != items[0]["restaurant_id"]
+        ):
+            continue
+        menu = await call("get_menu", restaurant_id=r["id"])
+        for d in menu["dishes"]:
+            if (
+                i.dish.lower() not in d["name"].lower()
+                or d["eta_minutes"] > i.minutes
+                or not c.allowed(d, diet, avoid)
+            ):
+                continue
+            if i.spicy and not edit and d["spice_level"] < 4:
+                continue
+            if edit and (
+                d["id"] == old["id"]
+                or "less spicy" in t
+                and d["spice_level"] >= old["spice_level"]
+            ):
+                continue
+            candidates.append(d)
+    fits = [d for d in candidates if d["price"] * i.quantity <= remaining]
+    if not fits:
+        if candidates:
+            total = min(d["price"] for d in candidates) * i.quantity
+            return (
+                f"₹{total} exceeds your available budget of ₹{remaining}."
+                + (
+                    " Above ₹2,000 I also need a second approval."
+                    if total > 2000
+                    else ""
+                )
+                + " Would you like fewer portions?"
+            )
+        return "I couldn’t find a safe match in your city within these limits. Would you like another dish?"
+    d = min(
+        fits,
+        key=lambda d: (
+            d["spice_level"] if i.mild else 0,
+            -d["rating"],
+            d["eta_minutes"],
+        ),
+    )
+    await call(
+        "add_to_cart",
+        dish_id=d["id"],
+        quantity=i.quantity,
+        replace_dish_id=old["id"] if edit else "",
+    )
+    with c.user(token) as state:
+        state["prefs"] = i.model_dump()
+    return await preview()
+
+
+async def stream(token, turn):
+    q = asyncio.Queue()
+
+    async def work():
+        try:
+            async with (
+                streamablehttp_client(
+                    os.getenv("MCP_URL", "http://127.0.0.1:8000/mcp"),
+                    headers={"Authorization": "Bearer " + token},
+                ) as (r, w, _),
+                ClientSession(r, w) as client,
+            ):
+                await client.initialize()
+
+                async def call(name, **args):
+                    start = time.monotonic()
+                    res = await client.call_tool(name, args)
+                    q.put_nowait(
+                        dict(
+                            tool=name,
+                            ms=round((time.monotonic() - start) * 1000),
+                            ok=not res.isError,
+                        )
+                    )
+                    if res.isError:
+                        raise c.Reject(res.content[0].text.split(": ")[-1])
+                    return res.structuredContent
+
+                try:
+                    msg = await decide(token, turn, call, q.put_nowait)
+                except c.Reject as e:
+                    msg = str(e)
+                except ValueError:
+                    msg = "Please check your quantity, budget or allergy preferences."
+                for word in msg.split(" "):
+                    q.put_nowait(dict(delta=word + " "))
+        except Exception:
+            q.put_nowait(
+                dict(delta="Unable to verify the result. Check your cart and orders.")
+            )
+        finally:
+            q.put_nowait(None)
+
+    task = asyncio.create_task(work())
+    try:
+        while (event := await q.get()) is not None:
+            yield json.dumps(event) + "\n"
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
