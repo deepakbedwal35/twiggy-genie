@@ -1,0 +1,247 @@
+import os
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, FileResponse
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import BaseModel, Field
+import commerce as c
+
+load_dotenv()
+bearer = ContextVar("bearer")
+host = os.getenv("PUBLIC_HOST", "localhost:8000")
+server = FastMCP(
+    "Twiggy",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:*", "localhost:*", host],
+        allowed_origins=["https://" + host, "http://localhost:*", "http://127.0.0.1:*"],
+    ),
+)
+
+
+class Restaurant(BaseModel):
+    id: str
+    name: str
+    city: str
+    cuisine: str
+    rating: float
+    is_open: bool
+
+
+class Match(Restaurant):
+    eta_minutes: int
+    min_price: int
+
+
+class Results(BaseModel):
+    restaurants: list[Match]
+
+
+class Dish(BaseModel):
+    id: str
+    restaurant_id: str
+    name: str
+    veg_type: str
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    price: int
+    rating: float
+    prep_minutes: int
+    eta_minutes: int
+
+
+class Menu(BaseModel):
+    restaurant: Restaurant
+    dishes: list[Dish]
+
+
+class Item(Dish):
+    quantity: int
+
+
+class Cart(BaseModel):
+    items: list[Item]
+    total: int
+    address: str
+    city: str
+    budget: int
+    eta_minutes: int
+
+
+class Preview(Cart):
+    confirmation_id: str
+    expires: float
+    requires_second_approval: bool
+
+
+class Order(Cart):
+    order_id: str
+    status: str
+    created: float
+
+
+def run(op, args):
+    with c.user(bearer.get()) as s:
+        return c.act(s, op, **args)
+
+
+@server.tool()
+def search_restaurants(
+    query: str = "",
+    cuisine: str = "",
+    veg: bool = False,
+    max_price: int = 100000,
+    min_rating: float = 0,
+    max_eta: int = 9999,
+) -> Results:
+    """Open nearby restaurants with a safe matching dish. Prices in INR, ETA in minutes. Query matches dish or venue names."""
+    return Results(**run("search_restaurants", locals()))
+
+
+@server.tool()
+def get_menu(restaurant_id: str) -> Menu:
+    """Profile-safe dishes and delivery times."""
+    return Menu(**run("get_menu", locals()))
+
+
+@server.tool()
+def add_to_cart(
+    dish_id: str,
+    quantity: int = Field(default=1, ge=0, le=100),
+    set_quantity: bool = False,
+    replace_dish_id: str = "",
+) -> Cart:
+    """Add units, set an absolute quantity, remove with zero or atomically replace a dish."""
+    return Cart(**run("add_to_cart", locals()))
+
+
+@server.tool()
+def view_cart() -> Cart:
+    """Show current cart."""
+    return Cart(**run("view_cart", {}))
+
+
+@server.tool()
+def preview_order() -> Preview:
+    """Show this quote and ask the user for approval. Valid for five minutes."""
+    return Preview(**run("preview_order", {}))
+
+
+@server.tool()
+def place_order(confirmation_id: str) -> Order:
+    """Only after explicit approval. Above INR 2000 requires an extra Genie approval."""
+    return Order(**run("place_order", locals()))
+
+
+@server.tool()
+def track_order(order_id: str) -> Order:
+    """Read current order status."""
+    return Order(**run("track_order", locals()))
+
+
+@server.tool()
+def cancel_order(order_id: str) -> Order:
+    """Cancel before preparation."""
+    return Order(**run("cancel_order", locals()))
+
+
+mcp = server.streamable_http_app()
+
+
+@asynccontextmanager
+async def lifespan(app):
+    c.setup()
+    async with server.session_manager.run():
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.exception_handler(c.Reject)
+async def error(req, e):
+    return JSONResponse(
+        {"detail": str(e)}, status_code=401 if str(e) == "Unauthorized" else 400
+    )
+
+
+@app.middleware("http")
+async def auth(req: Request, call):
+    if req.url.path.startswith(("/mcp", "/api/")) and req.url.path not in (
+        "/api/eval/token",
+        "/api/login",
+        "/api/signup",
+    ):
+        h = req.headers.get("authorization", "")
+        token = h[7:] if h.lower().startswith("bearer ") else ""
+        try:
+            with c.user(token):
+                pass
+        except c.Reject:
+            return JSONResponse(
+                {"detail": "Unauthorized"}, 401, headers={"WWW-Authenticate": "Bearer"}
+            )
+        bearer.set(token)
+    return await call(req)
+
+
+@app.post("/api/eval/token")
+def create(p: c.Profile):
+    return c.issue(p)
+
+
+@app.post("/api/signup")
+def signup(a: c.Signup):
+    return c.issue(a.profile, a)
+
+
+@app.post("/api/login")
+def login(a: c.Login):
+    return c.issue(None, a)
+
+
+@app.get("/api/profile")
+def profile():
+    with c.user(bearer.get()) as s:
+        return s["profile"]
+
+
+@app.put("/api/profile")
+def update(p: c.Profile):
+    with c.user(bearer.get()) as s:
+        s.update(profile=p.model_dump(), preview=None, cart={})
+        return s["profile"]
+
+
+@app.get("/api/orders")
+def orders():
+    with c.user(bearer.get()) as s:
+        return [o | dict(status=c.status(o)) for o in s["orders"].values()]
+
+
+@app.post("/api/tools/{name}")
+async def commerce(name: str, body: dict):
+    try:
+        _, result = await server.call_tool(name, body)
+        return result
+    except Exception as e:
+        raise c.Reject(str(e))
+
+
+@app.get("/")
+def index():
+    return FileResponse("index.html")
+
+
+@app.get("/health")
+def health():
+    return {"ready": True}
+
+
+app.mount("/", mcp)
