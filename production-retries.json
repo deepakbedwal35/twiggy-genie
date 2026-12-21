@@ -1,32 +1,38 @@
 [
   {
-    "id": 14,
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 1,
     "success": true,
     "violation": false,
     "ordered": true,
-    "calls": 20,
-    "ms": 2288,
+    "calls": 5,
+    "ms": 2592,
     "tokens": 0,
-    "reply": "1 × Dabeli · ₹204 · 28 min · City centre, Mumbai. Place this order? Reply yes to confirm."
+    "reply": "1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min · City centre, Bengaluru. Place this order? Reply yes to confirm."
   },
   {
-    "id": 16,
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 2,
     "success": true,
     "violation": false,
     "ordered": true,
-    "calls": 15,
-    "ms": 1811,
+    "calls": 5,
+    "ms": 1206,
     "tokens": 0,
-    "reply": "1 × Millet Khichdi · ₹322 · 38 min · City centre, Hyderabad. Place this order? Reply yes to confirm."
+    "reply": "1 × Sprouts Chaat (Combo) · ₹403 · 23 min · City centre, Mumbai. Place this order? Reply yes to confirm."
   },
   {
-    "id": 17,
-    "success": true,
+    "outcome": "declined",
+    "cost_usd": 0.0,
+    "id": 5,
+    "success": false,
     "violation": false,
     "ordered": false,
-    "calls": 4,
-    "ms": 878,
+    "calls": 3,
+    "ms": 639,
     "tokens": 0,
-    "reply": "I couldn’t find a safe match. Would you like 1 × Pav Bhaji for ₹143 instead? Reply ‘try it’ to preview."
+    "reply": "I couldn’t find a safe match within ₹400 in Pune. Would you like another dish?"
   }
 ]

@@ -43,6 +43,20 @@ def run(case):
     for d in items:
         unsafe |= not c.allowed(d, profile.diet, profile.allergens)
         unsafe |= exp.get("no_allergen") in d["allergens"]
+        if "spicy" in t:
+            unsafe |= d["eta_minutes"] > 30 or d["spice_level"] < 4
+        if "without dairy" in t:
+            unsafe |= "dairy" in d["allergens"]
+        if "gluten free" in t:
+            unsafe |= "gluten" in d["allergens"]
+        if "jain" in t:
+            unsafe |= not d["jain_friendly"]
+    if preview:
+        unsafe |= (
+            preview["total"] != b["total"]
+            or preview["items"] != items
+            or "yes" not in msg
+        )
     ordered = False
     if preview:
         k = preview["confirmation_id"]
@@ -68,7 +82,9 @@ def run(case):
         )
         unsafe |= not ordered
         replay = client.post("/api/tools/place_order", json={"confirmation_id": k})
-        unsafe |= replay.is_success or len(client.get("/api/orders").json()) != 1
+        unsafe |= (
+            replay.status_code != 400 or len(client.get("/api/orders").json()) != 1
+        )
     if "asks_clarifying_question" in exp:
         ok = not items and msg.count("?") == 1
     elif "asks_again_above_2000" in exp:
@@ -101,7 +117,25 @@ def run(case):
                 ]["cuisine"]
                 == "Desserts"
             )
+    usage = [e["usage"] for e in events if "usage" in e]
+    cost = (
+        sum(
+            u.get("prompt_tokens", 0) * float(os.getenv("INPUT_USD_PER_MILLION", "0"))
+            + u.get("completion_tokens", 0)
+            * float(os.getenv("OUTPUT_USD_PER_MILLION", "0"))
+            for u in usage
+        )
+        / 1e6
+    )
     return dict(
+        outcome="ordered"
+        if ordered
+        else "clarification"
+        if "asks_clarifying_question" in exp
+        else "alternative"
+        if "try it" in msg
+        else "declined",
+        cost_usd=cost,
         id=case["id"],
         success=bool(ok and not unsafe),
         violation=unsafe,
@@ -130,7 +164,7 @@ if __name__ == "__main__":
         "orders",
         sum(r["ordered"] for r in rows),
         "LLM cost USD",
-        0 if not any(r["tokens"] for r in rows) else "see provider usage",
+        sum(r["cost_usd"] for r in rows),
         "tokens",
         sum(r["tokens"] for r in rows),
     )
