@@ -24,6 +24,7 @@ restaurants = load("restaurants")
 for r in restaurants.values():
     del r["description"]
 dishes = load("dishes")
+known_allergens = {a for d in dishes.values() for a in d["allergens"]}
 cities = {
     "Bengaluru": (12.9716, 77.5946),
     "Mumbai": (19.076, 72.8777),
@@ -38,6 +39,12 @@ def normalize(a):
     a = a.lower().strip().replace(" ", "_").rstrip("s")
     return {
         "milk": "dairy",
+        "lactose": "dairy",
+        "cashew": "tree_nut",
+        "almond": "tree_nut",
+        "walnut": "tree_nut",
+        "prawn": "shellfish",
+        "shrimp": "shellfish",
         "groundnut": "peanut",
         "treenut": "tree_nut",
         "soya": "soy",
@@ -57,6 +64,9 @@ class Profile(BaseModel):
     @field_validator("city")
     @classmethod
     def city_check(cls, v):
+        v = {"bangalore": "Bengaluru", "new delhi": "Delhi", "bombay": "Mumbai"}.get(
+            v.lower().strip(), v.strip()
+        )
         if v.title() not in cities:
             raise ValueError("Unsupported city")
         return v.title()
@@ -67,8 +77,7 @@ class Profile(BaseModel):
         values = {normalize(x) for x in v}
         if "nut" in values:
             values = (values - {"nut"}) | {"tree_nut", "peanut"}
-        if values - {a for d in dishes.values() for a in d["allergens"]}:
-            raise ValueError("Unsupported allergen")
+
         return sorted(values)
 
 
@@ -199,12 +208,16 @@ def user(token, read=False):
 
 
 def allowed(d, diet, avoid):
-    return not set(avoid).intersection(d["allergens"]) and (
-        diet == "nonveg"
-        or diet == "eggetarian"
-        and d["veg_type"] != "nonveg"
-        or d["veg_type"] == "veg"
-        and (diet == "veg" or diet == "jain" and d["jain_friendly"])
+    return (
+        set(avoid) <= known_allergens
+        and not set(avoid).intersection(d["allergens"])
+        and (
+            diet == "nonveg"
+            or diet == "eggetarian"
+            and d["veg_type"] != "nonveg"
+            or d["veg_type"] == "veg"
+            and (diet == "veg" or diet == "jain" and d["jain_friendly"])
+        )
     )
 
 
@@ -288,7 +301,19 @@ def status(o):
 
 def act(s, op, **a):
     p = s["profile"]
+    if op in ("search_restaurants", "get_menu", "add_to_cart"):
+        require(
+            set(p["allergens"]) <= known_allergens,
+            "Catalogue cannot verify an unlisted allergen. Ordering blocked.",
+        )
     if op == "search_restaurants":
+        words = a.get("query", "").lower().split()
+        minimum = max(a.get("min_spice", 1), 4 if "spicy" in words else 1)
+        words = [x for x in words if x != "spicy"]
+        blocked = Profile(
+            **(p | dict(allergens=a.get("exclude_allergens", [])))
+        ).allergens
+        require(set(blocked) <= known_allergens, "Cannot verify an unlisted allergen")
         results = []
         for r in restaurants.values():
             if (
@@ -304,7 +329,12 @@ def act(s, op, **a):
                 if d["price"] <= min(a.get("max_price", 100000), p["budget"])
                 and d["eta_minutes"] <= a.get("max_eta", 9999)
                 and (not a.get("veg") or d["veg_type"] == "veg")
-                and a.get("query", "").lower() in (d["name"] + " " + r["name"]).lower()
+                and minimum <= d["spice_level"] <= a.get("max_spice", 5)
+                and allowed(d, a.get("diet", "nonveg"), blocked)
+                and all(
+                    w in (d["name"] + " " + r["name"] + " " + r["cuisine"]).lower()
+                    for w in words
+                )
             ]
             if choices:
                 results.append(
@@ -312,6 +342,9 @@ def act(s, op, **a):
                         r,
                         eta_minutes=min(d["eta_minutes"] for d in choices),
                         min_price=min(d["price"] for d in choices),
+                        matches=sorted(
+                            choices, key=lambda d: (-d["rating"], d["eta_minutes"])
+                        )[: a.get("per_restaurant", 3)],
                     )
                 )
         return dict(restaurants=results)

@@ -152,3 +152,33 @@ def test_serverless_chat(token, monkeypatch):
     with TestClient(app, headers={"Authorization": "Bearer " + token}) as client:
         reply = client.post("/api/chat", json={"text": "masala dosa"})
         assert "confirmation_id" in reply.text, reply.text
+
+
+def test_safe_query(token):
+    results = call(
+        token,
+        "search_restaurants",
+        query="spicy dosa",
+        exclude_allergens=["milk", "peanuts"],
+        max_eta=60,
+        max_price=350,
+    )
+    assert results["restaurants"]
+    for r in results["restaurants"]:
+        for d in r["matches"]:
+            assert (
+                d["spice_level"] >= 4 and d["price"] <= 350 and d["eta_minutes"] <= 60
+            )
+            assert not {"dairy", "peanut"}.intersection(d["allergens"])
+            assert "dosa" in (d["name"] + r["name"]).lower()
+
+
+def test_unlisted_allergen(token):
+    assert c.Profile(city="Bangalore", diet="veg", allergens=["lactose"]).allergens == [
+        "dairy"
+    ]
+    t = account(allergens=["sesame"])
+    with pytest.raises(c.Reject):
+        call(t, "search_restaurants")
+    with pytest.raises(c.Reject):
+        quote(t)

@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 import asyncio
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -49,15 +50,6 @@ class Restaurant(BaseModel):
     is_open: bool
 
 
-class Match(Restaurant):
-    eta_minutes: int
-    min_price: int
-
-
-class Results(BaseModel):
-    restaurants: list[Match]
-
-
 class Dish(BaseModel):
     id: str
     restaurant_id: str
@@ -70,6 +62,16 @@ class Dish(BaseModel):
     rating: float
     prep_minutes: int
     eta_minutes: int
+
+
+class Match(Restaurant):
+    eta_minutes: int
+    min_price: int
+    matches: list[Dish]
+
+
+class Results(BaseModel):
+    restaurants: list[Match]
 
 
 class Menu(BaseModel):
@@ -118,8 +120,13 @@ def search_restaurants(
     max_price: int = 100000,
     min_rating: float = 0,
     max_eta: int = 9999,
+    min_spice: int = Field(default=1, ge=1, le=5),
+    max_spice: int = Field(default=5, ge=1, le=5),
+    exclude_allergens: list[str] = [],
+    diet: Literal["veg", "nonveg", "jain", "eggetarian"] = "nonveg",
+    per_restaurant: int = Field(default=3, ge=1, le=25),
 ) -> Results:
-    """Open nearby restaurants with a safe matching dish. Prices in INR, ETA in minutes. Query matches dish or venue names."""
+    """Open venues and top dishes filtered by profile plus optional stricter diet, allergens and spice (1-5). Prices in INR, ETA in minutes. Query matches dish, cuisine or venue keywords."""
     return Results(**run("search_restaurants", locals()))
 
 
@@ -137,7 +144,7 @@ def add_to_cart(
     replace_dish_id: str = "",
     limits: c.Limits | None = None,
 ) -> Cart:
-    """Add units, set an absolute quantity, remove with zero or atomically replace a dish."""
+    """Add units, set an absolute quantity, remove with zero or atomically replace a dish. Put meal allergens in limits.avoid and total budget in limits.max_total."""
     return Cart(**run("add_to_cart", locals()))
 
 

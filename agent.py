@@ -322,6 +322,10 @@ async def decide(token, turn, call, emit):
         query=i.restaurant or i.dish,
         cuisine=i.cuisine,
         max_eta=i.minutes,
+        diet=diet,
+        exclude_allergens=avoid,
+        min_spice=4 if i.spicy and not edit else 1,
+        per_restaurant=25,
     )
     candidates = []
     for r in results["restaurants"]:
@@ -333,8 +337,7 @@ async def decide(token, turn, call, emit):
             and r["id"] != items[0]["restaurant_id"]
         ):
             continue
-        menu = await call("get_menu", restaurant_id=r["id"])
-        for d in menu["dishes"]:
+        for d in r["matches"]:
             if (
                 i.dish.lower() not in d["name"].lower()
                 or d["eta_minutes"] > i.minutes
@@ -370,9 +373,12 @@ async def decide(token, turn, call, emit):
                 "search_restaurants",
                 max_price=remaining // i.quantity,
                 max_eta=i.minutes,
+                diet=diet,
+                exclude_allergens=avoid,
+                min_spice=4 if i.spicy else 1,
             )
             for venue in options["restaurants"]:
-                choices = (await call("get_menu", restaurant_id=venue["id"]))["dishes"]
+                choices = venue["matches"]
                 for alt in sorted(choices, key=lambda d: -d["rating"]):
                     price = alt["price"] * i.quantity
                     if (
