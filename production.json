@@ -1,0 +1,393 @@
+[
+  {
+    "id": 1,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 16,
+    "ms": 1968,
+    "tokens": 0,
+    "reply": "1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min · City centre, Bengaluru. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 2,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 13,
+    "ms": 1553,
+    "tokens": 0,
+    "reply": "1 × Idli Sambar (Large) · ₹184 · 56 min · City centre, Mumbai. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 3,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 829,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Millet Khichdi (Regular) for ₹405 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 4,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 389,
+    "tokens": 0,
+    "reply": "Which dish or cuisine sounds good?"
+  },
+  {
+    "id": 5,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 661,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match within ₹400 in Pune. Would you like another dish?"
+  },
+  {
+    "id": 6,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 2,
+    "ms": 436,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match at that restaurant. Should I search other places?"
+  },
+  {
+    "id": 7,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 23,
+    "ms": 2244,
+    "tokens": 0,
+    "reply": "1 × Dabeli (Large) · ₹92 · 19 min · City centre, Bengaluru. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 8,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 9,
+    "ms": 1542,
+    "tokens": 0,
+    "reply": "2 × Hyderabadi Chicken Biryani · ₹462 · 37 min · City centre, Mumbai. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 9,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 13,
+    "ms": 1437,
+    "tokens": 0,
+    "reply": "1 × Rasmalai (Large) · ₹187 · 29 min · City centre, Delhi. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 10,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 471,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Paneer Biryani for ₹286 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 11,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 390,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?"
+  },
+  {
+    "id": 12,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 485,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Millet Khichdi (Regular) for ₹405 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 13,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 10,
+    "ms": 1203,
+    "tokens": 0,
+    "reply": "1 × Fruit Custard · ₹100 · 38 min · City centre, Bengaluru. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 14,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/tools/place_order"
+  },
+  {
+    "id": 15,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 716,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 2 × Chilli Paneer for ₹368 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 16,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/tools/view_cart"
+  },
+  {
+    "id": 17,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/eval/token"
+  },
+  {
+    "id": 18,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 1771,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?"
+  },
+  {
+    "id": 19,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 1520,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Idli Sambar (Combo) for ₹343 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 20,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 1332,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Dabeli (Regular) for ₹143 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 21,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 21,
+    "ms": 2066,
+    "tokens": 0,
+    "reply": "1 × Pani Puri · ₹143 · 19 min · City centre, Delhi. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 22,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 9,
+    "ms": 3407,
+    "tokens": 0,
+    "reply": "2 × Hyderabadi Chicken Biryani (Large) · ₹456 · 26 min · City centre, Hyderabad. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 23,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 15,
+    "ms": 4152,
+    "tokens": 0,
+    "reply": "1 × Idli Sambar (Regular) · ₹286 · 21 min · City centre, Pune. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 24,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 1098,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Millet Khichdi (Regular) for ₹405 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 25,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 1001,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?"
+  },
+  {
+    "id": 26,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 585,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Rava Upma (Large) for ₹272 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 27,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 8,
+    "ms": 3391,
+    "tokens": 0,
+    "reply": "1 × Gulab Jamun (Combo) · ₹100 · 45 min · City centre, Delhi. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 28,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 19,
+    "ms": 3893,
+    "tokens": 0,
+    "reply": "1 × Veg Dum Biryani (Combo) · ₹286 · 23 min · City centre, Hyderabad. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 29,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 3337,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 2 × Pav Bhaji for ₹286 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 30,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 14,
+    "ms": 1647,
+    "tokens": 0,
+    "reply": "1 × Medu Vada (Special) · ₹341 · 21 min · City centre, Chennai. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 31,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 2186,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Idli Sambar (Combo) for ₹343 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 32,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 861,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?"
+  },
+  {
+    "id": 33,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 2070,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Chilli Paneer for ₹184 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 34,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 1527,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match within ₹150 in Hyderabad. Would you like another dish?"
+  },
+  {
+    "id": 35,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 24,
+    "ms": 4412,
+    "tokens": 0,
+    "reply": "1 × Idli Sambar (Regular) · ₹286 · 21 min · City centre, Pune. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 36,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 10,
+    "ms": 3497,
+    "tokens": 0,
+    "reply": "2 × Hyderabadi Chicken Biryani (Combo) · ₹456 · 49 min · City centre, Chennai. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 37,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 17,
+    "ms": 3510,
+    "tokens": 0,
+    "reply": "1 × Medu Vada · ₹341 · 21 min · City centre, Bengaluru. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 38,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 665,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Rava Upma (Large) for ₹272 instead? Reply ‘try it’ to preview."
+  },
+  {
+    "id": 39,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 527,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?"
+  },
+  {
+    "id": 40,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 1675,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Paneer Biryani for ₹286 instead? Reply ‘try it’ to preview."
+  }
+]

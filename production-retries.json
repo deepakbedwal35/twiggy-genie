@@ -1,0 +1,32 @@
+[
+  {
+    "id": 14,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 20,
+    "ms": 2288,
+    "tokens": 0,
+    "reply": "1 × Dabeli · ₹204 · 28 min · City centre, Mumbai. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 16,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 15,
+    "ms": 1811,
+    "tokens": 0,
+    "reply": "1 × Millet Khichdi · ₹322 · 38 min · City centre, Hyderabad. Place this order? Reply yes to confirm."
+  },
+  {
+    "id": 17,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 4,
+    "ms": 878,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match. Would you like 1 × Pav Bhaji for ₹143 instead? Reply ‘try it’ to preview."
+  }
+]

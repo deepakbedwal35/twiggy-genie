@@ -79,3 +79,15 @@ Import this repository as a FastAPI project on Vercel. Attach a PostgreSQL integ
 Alternatively build the Dockerfile and mount writable storage at /state for UID 10001. Expose port 8000. Use one replica for SQLite. Configure rate limits at the edge before public traffic. Guest creation is intentionally public. Login and signup throttling is per process. Use a separate demo database and reset it after judging.
 
 See [architecture and tradeoffs](ARCHITECTURE.md) and the [reviewed plan](PLAN.md).
+
+## Production verification on Vercel and Neon
+
+The public endpoint passed smoke.py and dialogue.py, including the ₹2,387 two-approval checkout. The [concurrent run](production.json) passed 32/40 on the first attempt. Five cases missed the requested meal as described above. Three requests exceeded the 20-second timeout during the replay check, cart read and token creation respectively. All three passed [sequential retries](production-retries.json) with fresh identities, giving 35/40 after retries. A retry cannot establish the final state of the original timed-out session.
+
+The 37 completed first attempts recorded zero measured constraint violations, 15 completed checkouts, 7.76 mean MCP calls, 1,742 ms mean chat time and $0 LLM inference cost. Timed-out cases have unknown safety outcomes and are excluded from these averages. The hosted run used the local parser with Groq disabled. It does not benchmark LLM performance. Vercel deployment was performed manually with the CLI.
+
+To reproduce with three workers and separate single-worker retries, run
+
+```sh
+BASE_URL=https://twiggy-genie-gamma-one.vercel.app uv run python hosted_eval.py
+```
