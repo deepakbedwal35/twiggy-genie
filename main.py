@@ -94,6 +94,7 @@ class Preview(Cart):
     confirmation_id: str
     expires: float
     requires_second_approval: bool
+    second_prompt: bool = False
 
 
 class Order(Cart):
@@ -147,14 +148,16 @@ def view_cart() -> Cart:
 
 
 @server.tool()
-def preview_order() -> Preview:
-    """Show this quote and ask the user for approval. Valid for five minutes."""
-    return Preview(**run("preview_order", {}))
+def preview_order(
+    previous_confirmation_id: str = "", acknowledged_total: int | None = None
+) -> Preview:
+    """Show quote and ask for consent. If requires_second_approval, after first yes call again with previous_confirmation_id and acknowledged_total in INR. Show new quote, ask again and use only new ID after second yes. Expires in five minutes."""
+    return Preview(**run("preview_order", locals()))
 
 
 @server.tool()
 def place_order(confirmation_id: str) -> Order:
-    """Only after explicit approval. Above INR 2000 requires an extra Genie approval."""
+    """Only after explicit approval. Above INR 2000 requires the second preview ID and second explicit yes."""
     return Order(**run("place_order", locals()))
 
 

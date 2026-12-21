@@ -174,16 +174,23 @@ async def decide(token, turn, call, emit):
         if not k or not v or v["confirmation_id"] != k or not stage or stage[0] != k:
             return "Please preview your cart first."
         if v["requires_second_approval"]:
+            quote = await call("view_cart")
+            second = await call(
+                "preview_order",
+                previous_confirmation_id=k,
+                acknowledged_total=quote["total"],
+            )
             with c.user(token) as state:
-                if stage[1] == 1:
-                    state["stage"] = [k, 2]
-                    return "This exceeds ₹2,000. Reply yes again to approve the full amount."
-                c.act(state, "approve", confirmation_id=k)
+                state["stage"] = [second["confirmation_id"], 2]
+            emit(dict(preview=second))
+            return summary(second) + ". Above ₹2,000. Reply yes again to confirm."
         o = await call("place_order", confirmation_id=k)
         emit(dict(order=o))
         return "Order placed. " + summary(o)
     with c.user(token) as state:
         state["stage"] = None
+        if t in ("no", "nope", "stop"):
+            state["preview"] = None
         alternative = state.pop("alternative", None)
     if t == "try it" and alternative:
         await call(

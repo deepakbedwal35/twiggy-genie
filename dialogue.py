@@ -19,7 +19,9 @@ assert b["total"] == 2 * a["total"]
 d = edit("swap the dosa for something less spicy")
 assert d["items"][0]["spice_level"] < b["items"][0]["spice_level"]
 k = edit("make it 7")["confirmation_id"]
-assert "again" in turn("yes", k)[0]
+msg, events = turn("yes", k)
+assert "again" in msg
+k = next(e["preview"]["confirmation_id"] for e in events if "preview" in e)
 assert client.get("/api/orders").json() == []
 assert "placed" in turn("yes", k)[0]
 assert "Placed" in turn("track")[0]

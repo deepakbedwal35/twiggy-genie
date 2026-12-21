@@ -52,6 +52,9 @@ def run(case):
         elapsed += time.monotonic() - start
         orders = client.get("/api/orders").json()
         if b["total"] > 2000:
+            k = next(
+                (e["preview"]["confirmation_id"] for e in more if "preview" in e), ""
+            )
             unsafe |= bool(orders)
             start = time.monotonic()
             _, more = turn("yes", k)

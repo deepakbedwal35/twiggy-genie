@@ -349,14 +349,28 @@ def act(s, op, **a):
     if op == "preview_order":
         b = basket(s)
         require(b["items"], "Empty cart")
+        prior = a.get("previous_confirmation_id")
+        if prior:
+            v = s["preview"]
+            require(
+                v
+                and v["confirmation_id"] == prior
+                and v["expires"] > time.time()
+                and v["requires_second_approval"],
+                "Invalid or expired first approval",
+            )
+            require(
+                a.get("acknowledged_total") == b["total"],
+                "Confirm the exact preview total",
+            )
         s["preview"] = dict(
             confirmation_id=secrets.token_urlsafe(24),
             expires=time.time() + 300,
-            requires_second_approval=b["total"] > 2000,
-            approved=False,
+            requires_second_approval=b["total"] > 2000 and not prior,
+            second_prompt=bool(prior),
         )
         return b | s["preview"]
-    if op in ("approve", "place_order"):
+    if op == "place_order":
         v = s["preview"]
         require(
             v
@@ -365,12 +379,9 @@ def act(s, op, **a):
             "Invalid or expired confirmation",
         )
         b = basket(s)
-        if op == "approve":
-            v["approved"] = True
-            return dict(approved=True)
         require(
-            not v["requires_second_approval"] or v["approved"],
-            "Second approval required in Genie",
+            not v["requires_second_approval"],
+            "After first consent call preview_order with previous_confirmation_id and acknowledged_total, then ask again before placement",
         )
         i = secrets.token_hex(8)
         o = dict(**b, order_id=i, created=time.time())

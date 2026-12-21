@@ -45,7 +45,7 @@ Each call creates a fresh user. Copy the returned token into your client's Autho
 | track_order | `{"order_id":"<from placement>"}` |
 | cancel_order | `{"order_id":"<from placement>"}` |
 
-Show the preview to the user before placing. For totals above ₹2,000, use the same account in Genie and review the bag there. The eight MCP tools alone cannot grant the additional approval. For a test token, POST /api/chat with {"text":"preview"} and then send two separate {"text":"yes","confirmation_id":"..."} turns using its new preview ID. Responses are newline-delimited JSON.
+Show the preview and ask for consent. When requires_second_approval is true, use the first yes to call preview_order again with previous_confirmation_id and acknowledged_total equal to the quoted rupee total. Show the refreshed preview, ask again and use only the new ID after the second yes. Genie handles this automatically. A refusal in chat revokes the quote. Profile budgets remain hard limits until explicitly changed.
 
 ## Verification
 

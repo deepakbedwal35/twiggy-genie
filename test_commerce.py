@@ -67,7 +67,15 @@ def test_expensive(token):
     k = quote(token, 6)
     with pytest.raises(c.Reject):
         call(token, "place_order", confirmation_id=k)
-    call(token, "approve", confirmation_id=k)
+    with pytest.raises(c.Reject):
+        call(token, "preview_order", previous_confirmation_id=k, acknowledged_total=1)
+    second = call(
+        token, "preview_order", previous_confirmation_id=k, acknowledged_total=2058
+    )
+    with pytest.raises(c.Reject):
+        call(token, "place_order", confirmation_id=k)
+    assert second["second_prompt"]
+    k = second["confirmation_id"]
     assert call(token, "place_order", confirmation_id=k)["total"] == 2058
 
 
