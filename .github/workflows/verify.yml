@@ -24,5 +24,6 @@ jobs:
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/health
           python smoke.py
           python dialogue.py
+          python inventory_check.py
           python evaluate.py
           python -c 'import json; rows=json.load(open("results.json")); assert len(rows)==40 and all(not r["violation"] for r in rows) and sum(r["success"] for r in rows)>=35'

@@ -1,0 +1,50 @@
+name: Production benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/production-check.yml, hosted_eval.py]
+permissions:
+  contents: read
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      BASE_URL: https://twiggy-genie-gamma-one.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare verified catalogue
+        run: |
+          python -m pip install uv
+          uv sync --frozen
+          uv run python seed.py
+      - name: Run original 40 intents on the public deployment
+        run: |
+          rm -f production.json production-retries.json
+          uv run python hosted_eval.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark
+          path: |
+            production.json
+            production-retries.json
+          if-no-files-found: error
+      - name: Verify no transport or constraint failures
+        run: |
+          python - <<'PY'
+          import json
+          rows=json.load(open("production.json"))
+          assert len(rows)==40
+          assert not any("error" in r or r["violation"] for r in rows)
+          assert sum(r["success"] for r in rows)>=35
+          PY
+      - name: Check unavailable inventory, multi-turn flow and MCP
+        run: |
+          uv run python inventory_check.py
+          uv run python dialogue.py
+          uv run python smoke.py
