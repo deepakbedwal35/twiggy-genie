@@ -1,18 +1,27 @@
-import hashlib, json, math, os, secrets, sqlite3, time
+import hashlib
+import json
+import math
+import os
+import secrets
+import sqlite3
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
-from pydantic import BaseModel, Field, EmailStr, field_validator
+
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
-
+catalogue_source = "bundled"
 data = Path("data")
 if os.getenv("VERCEL") and not (data / "restaurants.json").exists():
-    from seed import seed
     from tempfile import mkdtemp
 
+    from seed import seed
+
     data = Path(mkdtemp())
+    catalogue_source = "remote"
     seed(data)
 
 
@@ -24,6 +33,9 @@ restaurants = load("restaurants")
 for r in restaurants.values():
     del r["description"]
 dishes = load("dishes")
+by_venue = {r: [] for r in restaurants}
+for dish in dishes.values():
+    by_venue[dish["restaurant_id"]].append(dish)
 known_allergens = {a for d in dishes.values() for a in d["allergens"]}
 cities = {
     "Bengaluru": (12.9716, 77.5946),
@@ -107,6 +119,8 @@ def key(s):
 def db(read=False):
     if os.getenv("DATABASE_URL"):
         with pool().connection() as conn:
+            if not read:
+                conn.execute("SET LOCAL lock_timeout = '3s'")
             yield conn
         return
     if os.getenv("VERCEL"):
@@ -121,6 +135,7 @@ def db(read=False):
 
 
 from functools import lru_cache
+
 import psycopg
 from psycopg_pool import ConnectionPool
 
@@ -132,10 +147,10 @@ def pool():
         min_size=0,
         max_size=4,
         check=ConnectionPool.check_connection,
-        timeout=10,
+        timeout=6,
         kwargs={
             "prepare_threshold": None,
-            "connect_timeout": 5,
+            "connect_timeout": 4,
             "tcp_user_timeout": 8000,
         },
     )
@@ -254,8 +269,8 @@ def eta(r, p):
 def menu(p, r):
     return [
         dict(d, eta_minutes=d["prep_minutes"] + eta(r, p))
-        for d in dishes.values()
-        if d["restaurant_id"] == r["id"] and allowed(d, p["diet"], p["allergens"])
+        for d in by_venue[r["id"]]
+        if allowed(d, p["diet"], p["allergens"])
     ]
 
 

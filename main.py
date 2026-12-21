@@ -1,17 +1,20 @@
-import os, json
-from fastapi.responses import StreamingResponse
-from agent import Turn, stream
-from typing import Literal
 import asyncio
+import json
+import os
+import time
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from typing import Literal
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
+
 import commerce as c
+from agent import Turn, stream
 
 load_dotenv()
 bearer = ContextVar("bearer")
@@ -139,7 +142,7 @@ def get_menu(restaurant_id: str) -> Menu:
 
 
 @server.tool()
-def add_to_cart(
+async def add_to_cart(
     dish_id: str,
     quantity: int = Field(default=1, ge=0, le=100),
     set_quantity: bool = False,
@@ -147,7 +150,7 @@ def add_to_cart(
     limits: c.Limits | None = None,
 ) -> Cart:
     """Add units, set an absolute quantity, remove with zero or atomically replace a dish. Put meal allergens in limits.avoid and total budget in limits.max_total."""
-    return Cart(**run("add_to_cart", locals()))
+    return Cart(**await asyncio.to_thread(run, "add_to_cart", locals()))
 
 
 @server.tool()
@@ -157,17 +160,17 @@ def view_cart() -> Cart:
 
 
 @server.tool()
-def preview_order(
+async def preview_order(
     previous_confirmation_id: str = "", acknowledged_total: int | None = None
 ) -> Preview:
     """Show quote and ask for consent. If requires_second_approval, after first yes call again with previous_confirmation_id and acknowledged_total in INR. Show new quote, ask again and use only new ID after second yes. Expires in five minutes."""
-    return Preview(**run("preview_order", locals()))
+    return Preview(**await asyncio.to_thread(run, "preview_order", locals()))
 
 
 @server.tool()
-def place_order(confirmation_id: str) -> Order:
+async def place_order(confirmation_id: str) -> Order:
     """Only after explicit approval. Above INR 2000 requires the second preview ID and second explicit yes."""
-    return Order(**run("place_order", locals()))
+    return Order(**await asyncio.to_thread(run, "place_order", locals()))
 
 
 @server.tool()
@@ -177,9 +180,9 @@ def track_order(order_id: str) -> Order:
 
 
 @server.tool()
-def cancel_order(order_id: str) -> Order:
+async def cancel_order(order_id: str) -> Order:
     """Cancel before preparation."""
-    return Order(**run("cancel_order", locals()))
+    return Order(**await asyncio.to_thread(run, "cancel_order", locals()))
 
 
 mcp = server.streamable_http_app()
@@ -187,7 +190,7 @@ mcp = server.streamable_http_app()
 
 @asynccontextmanager
 async def lifespan(app):
-    c.setup()
+    await asyncio.to_thread(c.setup)
     async with server.session_manager.run():
         yield
 
@@ -204,6 +207,7 @@ async def error(req, e):
 
 @app.middleware("http")
 async def auth(req: Request, call):
+    arrived = time.monotonic()
     if req.url.path in ("/api/login", "/api/signup"):
         host = req.client.host if req.client else "unknown"
         if not await asyncio.to_thread(c.permit, "auth:" + host):
@@ -222,7 +226,12 @@ async def auth(req: Request, call):
                 {"detail": "Unauthorized"}, 401, headers={"WWW-Authenticate": "Bearer"}
             )
         bearer.set(token)
-    return await call(req)
+    started = time.monotonic()
+    response = await call(req)
+    response.headers["Server-Timing"] = (
+        f"auth;dur={(started - arrived) * 1000:.1f}, app;dur={(time.monotonic() - started) * 1000:.1f}"
+    )
+    return response
 
 
 @app.post("/api/eval/token")
@@ -242,8 +251,7 @@ def login(a: c.Login):
 
 @app.get("/api/profile")
 def profile():
-    with c.user(bearer.get()) as s:
-        return s["profile"]
+    return snapshot.get()["profile"]
 
 
 @app.put("/api/profile")
@@ -262,8 +270,7 @@ def update(p: c.Profile):
 
 @app.get("/api/orders")
 def orders():
-    with c.user(bearer.get()) as s:
-        return [o | dict(status=c.status(o)) for o in s["orders"].values()]
+    return [o | dict(status=c.status(o)) for o in snapshot.get()["orders"].values()]
 
 
 @app.post("/api/tools/{name}")
@@ -282,7 +289,7 @@ def index():
 
 @app.get("/health")
 def health():
-    return {"ready": True}
+    return {"ready": True, "catalogue": c.catalogue_source}
 
 
 @app.post("/api/chat")

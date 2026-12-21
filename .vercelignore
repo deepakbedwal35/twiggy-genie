@@ -1,7 +1,7 @@
 .env*
 .venv
 *.db*
-data
+data/intents.json
 __pycache__
 .pytest_cache
 .ruff_cache

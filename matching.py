@@ -1,6 +1,7 @@
 """Rank eligible results from MCP. An alternative is never an implicit cart edit."""
 
 import asyncio
+
 import commerce as c
 
 

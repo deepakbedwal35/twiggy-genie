@@ -1,11 +1,17 @@
-import asyncio, json, os, re, time
-from intents import parse, groq
-from matching import select_meal
+import asyncio
+import json
+import os
+import re
+import time
+
 import httpx
-from pydantic import BaseModel, Field
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from pydantic import BaseModel, Field
+
 import commerce as c
+from intents import groq, parse
+from matching import select_meal
 
 
 class Turn(BaseModel):
@@ -44,23 +50,42 @@ def favourite(state):
         return seen[count.most_common(1)[0][0]]
 
 
+ACCEPT = {"yes", "haan", "ha", "confirm", "yes please"}
+DECLINE = {"no", "nope", "stop"}
+
+
+def begin_turn(token, text):
+    """Consume pending suggestions once and invalidate an explicitly refused quote."""
+    with c.user(token, read=text in ACCEPT) as state:
+        if text in ACCEPT:
+            return state, None
+        state["stage"] = None
+        if text in DECLINE:
+            state["preview"] = None
+        return state, state.pop("alternative", None)
+
+
+def save_dialogue(token, **updates):
+    with c.user(token) as state:
+        state.update(updates)
+
+
 async def decide(token, turn, call, emit):
     t = turn.text.strip().lower().rstrip(".!")
-    with c.user(token) as s:
-        p = s["profile"]
-        last = next(reversed(s["orders"]), None)
-        v = s["preview"]
-        stage = s.get("stage")
-        prefs = s.get("prefs", {})
+    s, alternative = await asyncio.to_thread(begin_turn, token, t)
+    p = s["profile"]
+    last = next(reversed(s["orders"]), None)
+    v = s["preview"]
+    stage = s.get("stage")
+    prefs = s.get("prefs", {})
 
     async def preview():
         b = await call("preview_order")
-        with c.user(token) as state:
-            state["stage"] = [b["confirmation_id"], 1]
+        await asyncio.to_thread(save_dialogue, token, stage=[b["confirmation_id"], 1])
         emit(dict(preview=b))
         return summary(b) + ". Place this order? Reply yes to confirm."
 
-    if t in ("yes", "haan", "ha", "confirm", "yes please"):
+    if t in ACCEPT:
         k = turn.confirmation_id
         if not k or not v or v["confirmation_id"] != k or not stage or stage[0] != k:
             return "Please preview your cart first."
@@ -71,18 +96,14 @@ async def decide(token, turn, call, emit):
                 previous_confirmation_id=k,
                 acknowledged_total=quote["total"],
             )
-            with c.user(token) as state:
-                state["stage"] = [second["confirmation_id"], 2]
+            await asyncio.to_thread(
+                save_dialogue, token, stage=[second["confirmation_id"], 2]
+            )
             emit(dict(preview=second))
             return summary(second) + ". Above ₹2,000. Reply yes again to confirm."
         o = await call("place_order", confirmation_id=k)
         emit(dict(order=o))
         return "Order placed. " + summary(o)
-    with c.user(token) as state:
-        state["stage"] = None
-        if t in ("no", "nope", "stop"):
-            state["preview"] = None
-        alternative = state.pop("alternative", None)
     if t == "try it" and alternative:
         await call(
             "add_to_cart",
@@ -90,10 +111,9 @@ async def decide(token, turn, call, emit):
             quantity=alternative[1],
             limits=alternative[2],
         )
-        with c.user(token) as state:
-            state["prefs"] = alternative[2]
+        await asyncio.to_thread(save_dialogue, token, prefs=alternative[2])
         return await preview()
-    if t in ("no", "nope", "stop"):
+    if t in DECLINE:
         return "No order placed. Your cart is saved."
     if t in ("preview", "checkout", "check out"):
         return await preview()
@@ -246,8 +266,7 @@ async def decide(token, turn, call, emit):
     result = await select_meal(token, call, i, p, cart, old, edit, "less spicy" in t)
     if result:
         return result
-    with c.user(token) as state:
-        state["prefs"] = i.model_dump()
+    await asyncio.to_thread(save_dialogue, token, prefs=i.model_dump())
     return await preview()
 
 
