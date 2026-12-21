@@ -1,6 +1,7 @@
 import asyncio
 import httpx
 import pytest
+import intents
 import agent
 
 
@@ -30,7 +31,7 @@ def test_failover(monkeypatch, status, count):
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     events = []
-    result = asyncio.run(agent.groq("crispy crepe", events.append))
+    result = asyncio.run(intents.groq("crispy crepe", events.append))
     assert calls == ["Bearer " + str(i) for i in range(count)]
     assert result.dish == "dosa" if count == 3 else result is None
     assert "Bearer" not in str(events)
@@ -48,7 +49,7 @@ def test_failover(monkeypatch, status, count):
     ],
 )
 def test_budgets(phrase):
-    assert agent.parse("dosa " + phrase).max_total == 300
+    assert intents.parse("dosa " + phrase).max_total == 300
 
 
 @pytest.mark.parametrize(
@@ -62,11 +63,11 @@ def test_budgets(phrase):
     ],
 )
 def test_quantities(phrase, n):
-    assert agent.parse(phrase).quantity == n
+    assert intents.parse(phrase).quantity == n
 
 
 def test_multiple_allergens():
-    i = agent.parse("dosa, allergic to peanuts and dairy, tree nuts and soy")
+    i = intents.parse("dosa, allergic to peanuts and dairy, tree nuts and soy")
     assert set(i.avoid) == {"peanut", "dairy", "tree_nut", "soy"}
 
 
