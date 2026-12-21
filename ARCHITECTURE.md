@@ -19,7 +19,13 @@ flowchart LR
 
 FastAPI authenticates each protected request. Passwords use Argon2. The database stores SHA-256 digests of random 24-hour bearer tokens. The eval endpoint creates a new identity and cannot select an existing user. A request-local context carries identity to tools. No tool takes a user ID. The local browser stores its bearer in session storage. Use TLS for remote access.
 
-The verified catalogue stays in memory. Descriptions are discarded on load, including eight containing instructions. Groq receives the unfamiliar user utterance and a preference schema only. Its response cannot place orders. Local parsing handles common dish names, quantities and constraints. Vague input or unclear edit targets trigger a question. Groq is optional. Free-form parsing can miss qualifications, so set persistent dietary restrictions in Profile.
+The CLI deployment bundles the original restaurant and dish JSON after checksum verification. The verified catalogue stays in memory, indexed by restaurant ID. /health reports whether the catalogue was bundled or fetched at cold start.
+
+intents.py extracts structured preferences and manages the optional Groq fallback. matching.py ranks eligible MCP results and proposes explicit alternatives. agent.py handles conversation state and MCP transport. main.py authenticates requests and exposes the tools. commerce.py owns persistence, validation and checkout.
+
+Database mutations used by async tools run on worker threads. Read-only tools, profiles and order lists reuse the authenticated request snapshot. Writes still reload and lock current state. Server-Timing reports authentication and response-start time. For streams this does not include the full body.
+
+Descriptions are discarded on load, including eight containing instructions. Groq receives the unfamiliar user utterance and a preference schema only. Its response cannot place orders. Local parsing handles common dish names, quantities and constraints. Vague input or unclear edit targets trigger a question. Groq is optional. Free-form parsing can miss qualifications, so set persistent dietary restrictions in Profile.
 
 ## Commerce and checkout
 

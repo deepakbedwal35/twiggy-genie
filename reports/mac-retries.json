@@ -1,0 +1,182 @@
+[
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 5,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 566,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for paneer biryani in Pune. 10 × Chilli Paneer (Regular) would cost ₹3410, above your ₹400 budget. A total above ₹2,000 would also require a second confirmation. Would you like 1 × Chilli Paneer (Regular) for ₹341 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 511,
+      "server": "auth;dur=0.0, app;dur=10.0"
+    }
+  },
+  {
+    "outcome": "declined",
+    "cost_usd": 0.0,
+    "id": 6,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 2,
+    "ms": 412,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match at that restaurant. Should I search other places?",
+    "requests": 6,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 396,
+      "server": "auth;dur=0.0, app;dur=15.5"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 7,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1005,
+    "tokens": 0,
+    "reply": "1 × Dabeli (Large) · ₹92 · 19 min · City centre, Bengaluru. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 417,
+      "server": "auth;dur=0.0, app;dur=9.5"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 8,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1402,
+    "tokens": 0,
+    "reply": "2 × Hyderabadi Chicken Biryani · ₹462 · 37 min · City centre, Mumbai. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 447,
+      "server": "auth;dur=66.4, app;dur=77.0"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 9,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1046,
+    "tokens": 0,
+    "reply": "1 × Millet Khichdi (Special) · ₹270 · 28 min · City centre, Delhi. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 398,
+      "server": "auth;dur=9.4, app;dur=14.7"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 10,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 565,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chinese in Hyderabad. Would you like 1 × Veg Dum Biryani (Combo) for ₹286 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 335,
+      "server": "auth;dur=5.7, app;dur=15.6"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 35,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1147,
+    "tokens": 0,
+    "reply": "1 × Idli Sambar (Regular) · ₹286 · 21 min · City centre, Pune. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 423,
+      "server": "auth;dur=76.6, app;dur=9.7"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 38,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 600,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chinese in Mumbai. Would you like 1 × Veg Dum Biryani (Combo) for ₹184 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 368,
+      "server": "auth;dur=0.0, app;dur=8.6"
+    }
+  },
+  {
+    "outcome": "clarification",
+    "cost_usd": 0.0,
+    "id": 39,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 558,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 417,
+      "server": "auth;dur=26.7, app;dur=2.6"
+    }
+  }
+]

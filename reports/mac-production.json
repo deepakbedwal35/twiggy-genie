@@ -1,0 +1,737 @@
+[
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 1,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1587,
+    "tokens": 0,
+    "reply": "1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min · City centre, Bengaluru. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/place_order",
+      "status": 400,
+      "headers_ms": 3783,
+      "server": "auth;dur=9.9, app;dur=12.5"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 2,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 2027,
+    "tokens": 0,
+    "reply": "1 × Sprouts Chaat (Combo) · ₹403 · 23 min · City centre, Mumbai. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 3835,
+      "server": "auth;dur=9.8, app;dur=1.0"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 3,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 879,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for prawn curry in Chennai. Would you like 1 × Hyderabadi Chicken Biryani (Combo) for ₹228 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 1731,
+      "server": "auth;dur=10.1, app;dur=0.8"
+    }
+  },
+  {
+    "outcome": "clarification",
+    "cost_usd": 0.0,
+    "id": 4,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 1000,
+    "tokens": 0,
+    "reply": "Which dish or cuisine sounds good?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 3781,
+      "server": "auth;dur=10.0, app;dur=1.0"
+    }
+  },
+  {
+    "id": 5,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/orders",
+    "requests": 3,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 5784,
+      "server": "auth;dur=43.6, app;dur=1.1"
+    }
+  },
+  {
+    "id": 6,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/tools/search_restaurants",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 5802,
+      "server": "auth;dur=11.2, app;dur=2.1"
+    }
+  },
+  {
+    "id": 7,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/tools/view_cart",
+    "requests": 2,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 6152,
+      "server": "auth;dur=10.2, app;dur=20.8"
+    }
+  },
+  {
+    "id": 8,
+    "success": false,
+    "violation": null,
+    "error": "ConnectError",
+    "path": "/api/eval/token",
+    "requests": 0,
+    "rate_limits": 0,
+    "slowest_response_headers": null
+  },
+  {
+    "id": 9,
+    "success": false,
+    "violation": null,
+    "error": "ConnectError",
+    "path": "/api/eval/token",
+    "requests": 0,
+    "rate_limits": 0,
+    "slowest_response_headers": null
+  },
+  {
+    "id": 10,
+    "success": false,
+    "violation": null,
+    "error": "ConnectError",
+    "path": "/api/eval/token",
+    "requests": 0,
+    "rate_limits": 0,
+    "slowest_response_headers": null
+  },
+  {
+    "outcome": "clarification",
+    "cost_usd": 0.0,
+    "id": 11,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 1620,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 2815,
+      "server": "auth;dur=0.0, app;dur=25.1"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 12,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 766,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for egg fried rice in Chennai. Would you like 1 × Schezwan Fried Rice (Combo) for ₹184 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 1841,
+      "server": "auth;dur=0.0, app;dur=10.1"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 13,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 3304,
+    "tokens": 0,
+    "reply": "1 × Gulab Jamun (Regular) · ₹148 · 22 min · City centre, Bengaluru. Place this order? Reply yes to confirm.",
+    "requests": 9,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 1973,
+      "server": "auth;dur=0.0, app;dur=16.4"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 14,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 2377,
+    "tokens": 0,
+    "reply": "1 × Dabeli · ₹204 · 28 min · City centre, Mumbai. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/place_order",
+      "status": 400,
+      "headers_ms": 398,
+      "server": "auth;dur=6.0, app;dur=12.3"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 15,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 794,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chicken biryani in Delhi. Would you like 2 × Chicken Kathi Roll for ₹342 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 638,
+      "server": "auth;dur=10.0, app;dur=16.3"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 16,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1422,
+    "tokens": 0,
+    "reply": "1 × Millet Khichdi · ₹322 · 38 min · City centre, Hyderabad. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 951,
+      "server": "auth;dur=10.1, app;dur=0.7"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 17,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 727,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chinese in Pune. Would you like 1 × Vada Pav for ₹92 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 412,
+      "server": "auth;dur=10.3, app;dur=9.9"
+    }
+  },
+  {
+    "outcome": "clarification",
+    "cost_usd": 0.0,
+    "id": 18,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 582,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 821,
+      "server": "auth;dur=9.6, app;dur=1.0"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 19,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 1195,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for egg fried rice in Bengaluru. Would you like 1 × Schezwan Fried Rice (Regular) for ₹272 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 398,
+      "server": "auth;dur=6.6, app;dur=1.0"
+    }
+  },
+  {
+    "outcome": "declined",
+    "cost_usd": 0.0,
+    "id": 20,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 2,
+    "ms": 728,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for desserts in Mumbai. No eligible dessert is available within ₹150. Would you like to look for a different kind of snack?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 406,
+      "server": "auth;dur=9.5, app;dur=9.7"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 21,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1830,
+    "tokens": 0,
+    "reply": "1 × Pani Puri · ₹143 · 19 min · City centre, Delhi. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/place_order",
+      "status": 400,
+      "headers_ms": 1009,
+      "server": "auth;dur=5.5, app;dur=13.3"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 22,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1501,
+    "tokens": 0,
+    "reply": "2 × Hyderabadi Chicken Biryani (Large) · ₹456 · 26 min · City centre, Hyderabad. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 1120,
+      "server": "auth;dur=5.7, app;dur=1.0"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 23,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1778,
+    "tokens": 0,
+    "reply": "1 × Idli Sambar (Regular) · ₹286 · 21 min · City centre, Pune. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 1307,
+      "server": "auth;dur=10.1, app;dur=0.7"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 24,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 766,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chinese in Chennai. Would you like 1 × Sprouts Chaat (Large) for ₹338 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 832,
+      "server": "auth;dur=14.3, app;dur=0.7"
+    }
+  },
+  {
+    "outcome": "clarification",
+    "cost_usd": 0.0,
+    "id": 25,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 651,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 399,
+      "server": "auth;dur=10.8, app;dur=16.2"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 26,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 1320,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for egg fried rice in Mumbai. Would you like 1 × Schezwan Fried Rice (Regular) for ₹286 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 532,
+      "server": "auth;dur=17.7, app;dur=11.9"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 27,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1753,
+    "tokens": 0,
+    "reply": "1 × Gulab Jamun (Large) · ₹126 · 35 min · City centre, Delhi. Place this order? Reply yes to confirm.",
+    "requests": 9,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 3017,
+      "server": "auth;dur=9.6, app;dur=0.9"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 28,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1546,
+    "tokens": 0,
+    "reply": "1 × Veg Dum Biryani (Combo) · ₹286 · 23 min · City centre, Hyderabad. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 1037,
+      "server": "auth;dur=9.9, app;dur=2.1"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 29,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 790,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chicken biryani in Pune. Would you like 2 × Chicken Kathi Roll for ₹272 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 642,
+      "server": "auth;dur=10.4, app;dur=0.7"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 30,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1751,
+    "tokens": 0,
+    "reply": "1 × Medu Vada (Special) · ₹341 · 21 min · City centre, Chennai. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 578,
+      "server": "auth;dur=5.3, app;dur=0.7"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 31,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 863,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for chinese in Bengaluru. Would you like 1 × Dabeli (Large) for ₹92 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 971,
+      "server": "auth;dur=0.0, app;dur=15.2"
+    }
+  },
+  {
+    "outcome": "clarification",
+    "cost_usd": 0.0,
+    "id": 32,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 1,
+    "ms": 994,
+    "tokens": 0,
+    "reply": "Which dish would you like to start with?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 1671,
+      "server": "auth;dur=5.0, app;dur=0.7"
+    }
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 33,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 870,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for egg fried rice in Delhi. Would you like 1 × Schezwan Fried Rice (Combo) for ₹272 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 416,
+      "server": "auth;dur=4.8, app;dur=9.0"
+    }
+  },
+  {
+    "outcome": "declined",
+    "cost_usd": 0.0,
+    "id": 34,
+    "success": false,
+    "violation": false,
+    "ordered": false,
+    "calls": 2,
+    "ms": 760,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for desserts in Hyderabad. No eligible dessert is available within ₹150. Would you like to look for a different kind of snack?",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/chat",
+      "status": 200,
+      "headers_ms": 641,
+      "server": "auth;dur=5.6, app;dur=11.6"
+    }
+  },
+  {
+    "id": 35,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/tools/place_order",
+    "requests": 6,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/view_cart",
+      "status": 200,
+      "headers_ms": 1002,
+      "server": "auth;dur=6.0, app;dur=1.1"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 36,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1345,
+    "tokens": 0,
+    "reply": "2 × Hyderabadi Chicken Biryani (Combo) · ₹456 · 49 min · City centre, Chennai. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/orders",
+      "status": 200,
+      "headers_ms": 629,
+      "server": "auth;dur=8.1, app;dur=0.6"
+    }
+  },
+  {
+    "outcome": "ordered",
+    "cost_usd": 0.0,
+    "id": 37,
+    "success": true,
+    "violation": false,
+    "ordered": true,
+    "calls": 5,
+    "ms": 1757,
+    "tokens": 0,
+    "reply": "1 × Medu Vada · ₹341 · 21 min · City centre, Bengaluru. Place this order? Reply yes to confirm.",
+    "requests": 8,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/tools/place_order",
+      "status": 400,
+      "headers_ms": 925,
+      "server": "auth;dur=9.9, app;dur=8.1"
+    }
+  },
+  {
+    "id": 38,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/chat",
+    "requests": 1,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 376,
+      "server": "auth;dur=0.0, app;dur=9.5"
+    }
+  },
+  {
+    "id": 39,
+    "success": false,
+    "violation": null,
+    "error": "ReadTimeout",
+    "path": "/api/eval/token",
+    "requests": 0,
+    "rate_limits": 0,
+    "slowest_response_headers": null
+  },
+  {
+    "outcome": "alternative",
+    "cost_usd": 0.0,
+    "id": 40,
+    "success": true,
+    "violation": false,
+    "ordered": false,
+    "calls": 3,
+    "ms": 641,
+    "tokens": 0,
+    "reply": "I couldn’t find a safe match for egg fried rice in Hyderabad. Would you like 1 × Lemon Rice (Combo) for ₹228 instead? Reply ‘try it’ to preview.",
+    "requests": 4,
+    "rate_limits": 0,
+    "slowest_response_headers": {
+      "path": "/api/eval/token",
+      "status": 200,
+      "headers_ms": 580,
+      "server": "auth;dur=0.0, app;dur=23.2"
+    }
+  }
+]
