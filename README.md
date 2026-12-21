@@ -2,7 +2,11 @@
 
 [Live demo](https://twiggy-genie-gamma-one.vercel.app/) · [API docs](https://twiggy-genie-gamma-one.vercel.app/docs) · [MCP endpoint](https://twiggy-genie-gamma-one.vercel.app/mcp)
 
-The deployed demo uses Vercel Hobby and Neon Postgres. Set BASE_URL to https://twiggy-genie-gamma-one.vercel.app for the remote tests. The MCP endpoint requires a bearer token and a Streamable HTTP client.
+The deployed demo uses Vercel Hobby, Neon Postgres and Groq for language fallback. The model extracts meal preferences. Only the application can invoke checkout.
+
+**Live language check.** Set the city to Delhi and the diet to veg. Try “Mujhe gulab jamun chahiye, budget 300 rupees hai”. The production test used 426 Groq tokens and seven MCP calls. Genie previewed one Gulab Jamun (Regular) at ₹151 with a 33-minute ETA. The order history stayed empty. This check was run after enabling Groq and is separate from the 40-case benchmark.
+
+Set BASE_URL to https://twiggy-genie-gamma-one.vercel.app for the remote tests. The MCP endpoint requires a bearer token and a Streamable HTTP client.
 
 Order simulated meals from six Indian cities through a web chat or a remote MCP client. The catalogue has 120 restaurants and 3,000 dishes. No real payment or delivery occurs.
 
