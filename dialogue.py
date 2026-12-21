@@ -25,3 +25,16 @@ assert "placed" in turn("yes", k)[0]
 assert "Placed" in turn("track")[0]
 assert "Cancelled" in turn("cancel order")[0]
 print("Edits, second approval, tracking and cancellation passed.")
+a = edit("dosa")
+turn("no", a["confirmation_id"])
+turn("yes", a["confirmation_id"])
+assert len(client.get("/api/orders").json()) == 1
+b = edit("make it two")
+for k in ("", "wrong", a["confirmation_id"]):
+    turn("yes", k)
+    assert len(client.get("/api/orders").json()) == 1
+turn("clear")
+for t in ("dosa allergic to sesame", "dosa allergic to coconut", "vegan dosa"):
+    turn(t)
+    assert not api("tools/view_cart")["items"]
+print("Refusal, absent, wrong and stale approvals and unsupported restrictions passed.")

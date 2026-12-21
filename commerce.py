@@ -7,8 +7,17 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
 
+data = Path("data")
+if os.getenv("VERCEL") and not (data / "restaurants.json").exists():
+    from seed import seed
+    from tempfile import mkdtemp
+
+    data = Path(mkdtemp())
+    seed(data)
+
+
 def load(name):
-    return {x["id"]: x for x in json.loads(Path(f"data/{name}.json").read_text())}
+    return {x["id"]: x for x in json.loads((data / f"{name}.json").read_text())}
 
 
 restaurants = load("restaurants")
@@ -86,20 +95,50 @@ def key(s):
 
 
 @contextmanager
-def db():
+def db(read=False):
+    if os.getenv("DATABASE_URL"):
+        with pool().connection() as conn:
+            yield conn
+        return
+    if os.getenv("VERCEL"):
+        raise RuntimeError("DATABASE_URL required on Vercel")
     c = sqlite3.connect(os.getenv("DB", "twiggy.db"), timeout=10)
     try:
-        c.execute("BEGIN IMMEDIATE")
+        c.execute("BEGIN" if read else "BEGIN IMMEDIATE")
         yield c
         c.commit()
     finally:
         c.close()
 
 
+from functools import lru_cache
+import psycopg
+from psycopg_pool import ConnectionPool
+
+
+@lru_cache
+def pool():
+    return ConnectionPool(
+        os.environ["DATABASE_URL"],
+        min_size=0,
+        max_size=4,
+        kwargs={"prepare_threshold": None},
+    )
+
+
+def sql(query):
+    return query.replace("?", "%s") if os.getenv("DATABASE_URL") else query
+
+
 def setup():
     with db() as c:
-        c.executescript("""CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,pw TEXT,state TEXT);
-  CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,uid INTEGER,expires REAL);""")
+        pk = "BIGSERIAL" if os.getenv("DATABASE_URL") else "INTEGER"
+        c.execute(
+            f"CREATE TABLE IF NOT EXISTS users(id {pk} PRIMARY KEY,email TEXT UNIQUE,pw TEXT,state TEXT)"
+        )
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,uid BIGINT,expires DOUBLE PRECISION)"
+        )
 
 
 def issue(profile=None, login=None):
@@ -111,14 +150,14 @@ def issue(profile=None, login=None):
             state = dict(profile=profile.model_dump(), cart={}, orders={}, preview=None)
             try:
                 uid = c.execute(
-                    "INSERT INTO users(email,pw,state) VALUES(?,?,?)",
+                    sql("INSERT INTO users(email,pw,state) VALUES(?,?,?) RETURNING id"),
                     (email, pw, json.dumps(state)),
-                ).lastrowid
-            except sqlite3.IntegrityError:
+                ).fetchone()[0]
+            except (sqlite3.IntegrityError, psycopg.errors.UniqueViolation):
                 raise Reject("Account exists")
         else:
             row = c.execute(
-                "SELECT id,pw FROM users WHERE email=?", (email,)
+                sql("SELECT id,pw FROM users WHERE email=?"), (email,)
             ).fetchone()
             require(row, "Invalid login")
             uid, h = row
@@ -127,22 +166,30 @@ def issue(profile=None, login=None):
             except VerifyMismatchError:
                 raise Reject("Invalid login")
         c.execute(
-            "INSERT INTO tokens VALUES(?,?,?)", (key(token), uid, time.time() + 86400)
+            sql("INSERT INTO tokens VALUES(?,?,?)"),
+            (key(token), uid, time.time() + 86400),
         )
     return {"token": token}
 
 
 @contextmanager
-def user(token):
-    with db() as c:
+def user(token, read=False):
+    lock = " FOR UPDATE OF users" if not read and os.getenv("DATABASE_URL") else ""
+    with db(read) as c:
         row = c.execute(
-            "SELECT id,state FROM users JOIN tokens ON uid=id WHERE hash=? AND expires>?",
+            sql(
+                "SELECT id,state FROM users JOIN tokens ON uid=id WHERE hash=? AND expires>?"
+                + lock
+            ),
             (key(token), time.time()),
         ).fetchone()
         require(row, "Unauthorized")
         state = json.loads(row[1])
         yield state
-        c.execute("UPDATE users SET state=? WHERE id=?", (json.dumps(state), row[0]))
+        if not read and json.dumps(state) != row[1]:
+            c.execute(
+                sql("UPDATE users SET state=? WHERE id=?"), (json.dumps(state), row[0])
+            )
 
 
 def allowed(d, diet, avoid):
@@ -174,7 +221,16 @@ def menu(p, r):
     ]
 
 
+class Limits(BaseModel):
+    max_total: int = Field(100000, gt=0)
+    minutes: int = Field(9999, gt=0)
+    avoid: list[str] = []
+    vegetarian: bool = False
+    jain: bool = False
+
+
 def basket(s):
+    limits = Limits(**s.get("limits", {}))
     p = s["profile"]
     items = []
     ids = set()
@@ -187,6 +243,15 @@ def basket(s):
             r["city"] == p["city"] and r["is_open"], "Closed or outside delivery city"
         )
         require(allowed(d, p["diet"], p["allergens"]), "Diet or allergen conflict")
+        require(
+            allowed(
+                d,
+                "jain" if limits.jain else "veg" if limits.vegetarian else "nonveg",
+                limits.avoid,
+            ),
+            "Meal restriction conflict",
+        )
+        require(d["prep_minutes"] + eta(r, p) <= limits.minutes, "Delivery too late")
         items.append(dict(d, quantity=n, eta_minutes=d["prep_minutes"] + eta(r, p)))
     require(len(ids) <= 1, "Choose one restaurant per order")
     total = sum(d["quantity"] * d["price"] for d in items)
@@ -194,6 +259,7 @@ def basket(s):
         total <= p["budget"],
         "Above profile budget. Change it explicitly in Profile first.",
     )
+    require(total <= limits.max_total, "Above meal budget")
     return dict(
         items=items,
         total=total,
@@ -250,6 +316,17 @@ def act(s, op, **a):
     if op == "view_cart":
         return basket(s)
     if op == "add_to_cart":
+        if a.get("limits"):
+            lim = Limits.model_validate(a["limits"])
+            prev = Limits(**s.get("limits", {}))
+            lim.max_total = min(lim.max_total, prev.max_total)
+            lim.minutes = min(lim.minutes, prev.minutes)
+            lim.avoid = Profile(
+                **(p | dict(allergens=prev.avoid + lim.avoid))
+            ).allergens
+            lim.jain |= prev.jain
+            lim.vegetarian |= prev.vegetarian
+            s["limits"] = lim.model_dump()
         i = a["dish_id"]
         n = a.get("quantity", 1)
         if a.get("replace_dish_id"):
@@ -259,6 +336,8 @@ def act(s, op, **a):
             s["cart"].pop(i, None)
         else:
             s["cart"][i] = n + (0 if a.get("set_quantity") else s["cart"].get(i, 0))
+        if not s["cart"]:
+            s.pop("limits", None)
         s["preview"] = None
         return basket(s)
     if op == "preview_order":
@@ -290,7 +369,7 @@ def act(s, op, **a):
         i = secrets.token_hex(8)
         o = dict(**b, order_id=i, created=time.time())
         s["orders"][i] = o
-        s.update(cart={}, preview=None)
+        s.update(cart={}, preview=None, limits={}, prefs={})
         return o | dict(status="PLACED")
     if op in ("track_order", "cancel_order"):
         o = s["orders"].get(a["order_id"])

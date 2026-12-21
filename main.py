@@ -11,14 +11,21 @@ import commerce as c
 
 load_dotenv()
 bearer = ContextVar("bearer")
-host = os.getenv("PUBLIC_HOST", "localhost:8000")
+host = os.getenv("PUBLIC_HOST") or os.getenv(
+    "VERCEL_PROJECT_PRODUCTION_URL", "localhost:8000"
+)
 server = FastMCP(
     "Twiggy",
     stateless_http=True,
     json_response=True,
     transport_security=TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=["127.0.0.1:*", "localhost:*", host],
+        allowed_hosts=[
+            "127.0.0.1:*",
+            "localhost:*",
+            host,
+            os.getenv("VERCEL_URL", host),
+        ],
         allowed_origins=["https://" + host, "http://localhost:*", "http://127.0.0.1:*"],
     ),
 )
@@ -116,6 +123,7 @@ def add_to_cart(
     quantity: int = Field(default=1, ge=0, le=100),
     set_quantity: bool = False,
     replace_dish_id: str = "",
+    limits: c.Limits | None = None,
 ) -> Cart:
     """Add units, set an absolute quantity, remove with zero or atomically replace a dish."""
     return Cart(**run("add_to_cart", locals()))
@@ -173,6 +181,17 @@ async def error(req, e):
 
 @app.middleware("http")
 async def auth(req: Request, call):
+    if req.url.path in ("/api/login", "/api/signup"):
+        import time
+
+        key = (req.client.host if req.client else "unknown", int(time.time() // 60))
+        requests = getattr(app.state, "attempts", {})
+        if len(requests) > 1000:
+            requests = {k: v for k, v in requests.items() if k[1] == key[1]}
+        requests[key] = requests.get(key, 0) + 1
+        app.state.attempts = requests
+        if requests[key] > 20:
+            return JSONResponse({"detail": "Try again in a minute"}, 429)
     if req.url.path.startswith(("/mcp", "/api/")) and req.url.path not in (
         "/api/eval/token",
         "/api/login",
@@ -181,7 +200,7 @@ async def auth(req: Request, call):
         h = req.headers.get("authorization", "")
         token = h[7:] if h.lower().startswith("bearer ") else ""
         try:
-            with c.user(token):
+            with c.user(token, read=True):
                 pass
         except c.Reject:
             return JSONResponse(
@@ -215,7 +234,14 @@ def profile():
 @app.put("/api/profile")
 def update(p: c.Profile):
     with c.user(bearer.get()) as s:
-        s.update(profile=p.model_dump(), preview=None, cart={})
+        s.update(
+            profile=p.model_dump(),
+            preview=None,
+            cart={},
+            limits={},
+            prefs={},
+            alternative=None,
+        )
         return s["profile"]
 
 
@@ -251,7 +277,12 @@ from agent import Turn, stream
 @app.post("/api/chat")
 async def chat(turn: Turn):
     return StreamingResponse(
-        stream(bearer.get(), turn), media_type="application/x-ndjson"
+        stream(
+            bearer.get(),
+            turn,
+            app if os.getenv("VERCEL") or os.getenv("IN_PROCESS") else None,
+        ),
+        media_type="application/x-ndjson",
     )
 
 
@@ -264,7 +295,7 @@ async def events():
     async def changes():
         last = None
         while True:
-            with c.user(token) as s:
+            with c.user(token, read=True) as s:
                 o = next(reversed(s["orders"].values()), None)
             current = (o["order_id"], c.status(o)) if o else None
             if current and current != last:

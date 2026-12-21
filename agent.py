@@ -2,7 +2,7 @@ import asyncio, json, os, re, time
 import httpx
 from pydantic import BaseModel, Field
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 import commerce as c
 
 
@@ -174,7 +174,12 @@ async def decide(token, turn, call, emit):
         state["stage"] = None
         alternative = state.pop("alternative", None)
     if t == "try it" and alternative:
-        await call("add_to_cart", dish_id=alternative[0], quantity=alternative[1])
+        await call(
+            "add_to_cart",
+            dish_id=alternative[0],
+            quantity=alternative[1],
+            limits=alternative[2],
+        )
         with c.user(token) as state:
             state["prefs"] = alternative[2]
         return await preview()
@@ -198,11 +203,24 @@ async def decide(token, turn, call, emit):
         for d in items:
             await call("add_to_cart", dish_id=d["id"], quantity=0)
         return "Cart cleared."
+    if re.search(r"\b(vegan|halal|kosher|sesame|mustard|celery|lupin|sulphites?)\b", t):
+        return "I can’t verify that restriction from the catalogue. What else can I help with?"
+    t = re.sub(r"can.t have|cannot have|intolerant to|allergy to", "avoid", t)
+    if (
+        re.search(r"allerg|intoleran|avoid |without |can.t eat|\bno |[- ]free\b", t)
+        and not parse(t).avoid
+    ):
+        return "Which allergy should I check? I can verify dairy, egg, soy, peanut, tree nut, gluten and shellfish."
     if "usual" in t:
         if not last:
             return "What would you like for your first order?"
         d = s["orders"][last]["items"][0]
-        await call("add_to_cart", dish_id=d["id"], quantity=d["quantity"])
+        await call(
+            "add_to_cart",
+            dish_id=d["id"],
+            quantity=d["quantity"],
+            limits=parse(t).model_dump(),
+        )
         return await preview()
     edit = t.startswith(
         ("make it", "change quantity", "swap", "replace", "remove", "less spicy")
@@ -256,7 +274,12 @@ async def decide(token, turn, call, emit):
         or edit
         or "dinner" in t
     ):
+        fallback = i
         i = await groq(t, emit)
+        if i:
+            i.avoid += fallback.avoid
+            i.max_total = min(i.max_total, fallback.max_total)
+            i.minutes = min(i.minutes, fallback.minutes)
         if not i or not (
             i.dish or i.cuisine or i.restaurant or i.jain or i.spicy or i.vegetarian
         ):
@@ -359,6 +382,7 @@ async def decide(token, turn, call, emit):
         "add_to_cart",
         dish_id=d["id"],
         quantity=i.quantity,
+        limits=c.Limits(**i.model_dump()).model_dump(),
         replace_dish_id=old["id"] if edit else "",
     )
     with c.user(token) as state:
@@ -366,15 +390,24 @@ async def decide(token, turn, call, emit):
     return await preview()
 
 
-async def stream(token, turn):
+async def stream(token, turn, application=None):
     q = asyncio.Queue()
 
     async def work():
         try:
             async with (
-                streamablehttp_client(
-                    os.getenv("MCP_URL", "http://127.0.0.1:8000/mcp"),
+                httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=application)
+                    if application
+                    else None,
                     headers={"Authorization": "Bearer " + token},
+                    timeout=30,
+                ) as http,
+                streamable_http_client(
+                    "http://127.0.0.1:8000/mcp"
+                    if application
+                    else os.getenv("MCP_URL", "http://127.0.0.1:8000/mcp"),
+                    http_client=http,
                 ) as (r, w, _),
                 ClientSession(r, w) as client,
             ):

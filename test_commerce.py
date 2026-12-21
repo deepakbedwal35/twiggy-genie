@@ -125,3 +125,22 @@ def test_password(token):
         assert s["profile"]["city"] == "Delhi"
     with pytest.raises(c.Reject):
         c.issue(login=c.Login(email=a.email, password="wrong-password"))
+
+
+def test_meal_limits(token):
+    with pytest.raises(c.Reject):
+        call(token, "add_to_cart", dish_id="D0001", limits=dict(max_total=200))
+    call(token, "add_to_cart", dish_id="D0001", limits=dict(max_total=400))
+    with pytest.raises(c.Reject):
+        call(token, "add_to_cart", dish_id="D0001")
+    assert call(token, "view_cart")["total"] == 343
+
+
+def test_serverless_chat(token, monkeypatch):
+    from fastapi.testclient import TestClient
+    from main import app
+
+    monkeypatch.setenv("IN_PROCESS", "1")
+    with TestClient(app, headers={"Authorization": "Bearer " + token}) as client:
+        reply = client.post("/api/chat", json={"text": "masala dosa"})
+        assert "confirmation_id" in reply.text, reply.text
