@@ -76,6 +76,8 @@ async def extract(text, emit, key):
 
 
 def parse(t):
+    t = t.lower()
+
     def number(pattern, default):
         m = re.search(pattern, t)
         return int(m[1]) if m else default
@@ -86,14 +88,30 @@ def parse(t):
         .replace("kam teekha", "mild")
         .replace("teekhi", "spicy")
     )
-    q = (
-        2
-        if re.search(r"\b(two|2)\b|^do (?!not)", t)
-        else number(r"\b(\d+)\s+(?:paneer|chicken|portions|plates)", 1)
+    t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)
+    words = "zero one two three four five six seven eight nine ten".split()
+    quantity = re.search(
+        r"\b(?:(?:for|order|get|add|want)\s+|^)(\d+|"
+        + "|".join(words)
+        + r"|do)\b(?!\s*(?:min|rupees|rs|not))",
+        t,
+    )
+    q = number(r"\b(\d+)\s+(?:paneer|chicken|portions|plates|dosa)", 1)
+    if quantity:
+        raw = quantity[1]
+        q = int(raw) if raw.isdigit() else 2 if raw == "do" else words.index(raw)
+    budget = number(
+        r"(?:under|below|budget(?: of| is)?|within|max(?:imum)?|less than|up ?to|at most|no more than)\s*(?:₹|rs\.?|inr)?\s*(\d+)(?!\d|\s*min)",
+        100000,
+    )
+    budget = min(
+        budget,
+        number(r"(?:₹|rs\.?|inr)\s*(\d+)", 100000),
+        number(r"(\d+)\s*(?:rupees|se kam|tak)\b", 100000),
     )
     i = Intent(
         quantity=q,
-        max_total=number(r"(?:under|below|budget|within|max)\s*₹?\s*(\d+)", 100000),
+        max_total=budget,
         minutes=number(r"(\d+)\s*min", 9999),
         spicy="spicy" in t or "teekha" in t,
         mild="light" in t or "mild" in t,
@@ -102,27 +120,22 @@ def parse(t):
         ),
         jain="jain" in t,
     )
-    for a in [
-        "peanut",
-        "tree nut",
-        "dairy",
-        "milk",
-        "egg",
-        "soy",
-        "gluten",
-        "shellfish",
-        "nut",
-    ]:
-        if re.search(
-            r"(?:without|no|allergic to|avoid)\s+" + a + r"|" + a + r"[ -]free", t
-        ):
-            i.avoid.append(a)
+    allergy = r"\b(?:tree[ _-]?nuts?|groundnuts?|peanuts?|nuts?|dairy|milk|lactose|eggs?|soy(?:a)?|gluten|wheat|shellfish|cashews?|almonds?|walnuts?|prawns?|shrimp)\b"
+    if re.search(
+        r"allerg|intoleran|avoid |without |cannot eat|can.t eat|\bno (?!more than)|[- ]free\b",
+        t,
+    ):
+        i.avoid = sorted(
+            {c.normalize(a.replace("-", " ")) for a in re.findall(allergy, t)}
+        )
     for cuisine in {r["cuisine"] for r in c.restaurants.values()}:
         if cuisine.lower().rstrip("s") in t:
             i.cuisine = cuisine
     m = re.search(r"from (.+?)(?:,|$)", t)
     if m:
         i.restaurant = m[1]
+    if re.search(r"\b(?:no|avoid|without) (?:chicken|meat|fish)\b", t):
+        i.vegetarian = True
     for dish in [
         "chicken biryani",
         "paneer biryani",
@@ -151,6 +164,30 @@ def summary(b):
         ", ".join(f"{d['quantity']} × {d['name']}" for d in b["items"])
         + f" · ₹{b['total']} · {b['eta_minutes']} min · {b['address']}, {b['city']}"
     )
+
+
+def favourite(state):
+    from collections import Counter
+
+    p = state["profile"]
+    seen = {}
+    count = Counter()
+    for order in reversed(state["orders"].values()):
+        if order.get("cancelled"):
+            continue
+        for item in order["items"]:
+            d = c.dishes[item["id"]]
+            r = c.restaurants[d["restaurant_id"]]
+            if (
+                r["city"] == p["city"]
+                and r["is_open"]
+                and c.allowed(d, p["diet"], p["allergens"])
+                and d["price"] <= p["budget"]
+            ):
+                seen.setdefault(d["id"], item)
+                count[d["id"]] += 1
+    if count:
+        return seen[count.most_common(1)[0][0]]
 
 
 async def decide(token, turn, call, emit):
@@ -226,14 +263,22 @@ async def decide(token, turn, call, emit):
         return "I can’t verify that restriction from the catalogue. What else can I help with?"
     t = re.sub(r"can.t have|cannot have|intolerant to|allergy to", "avoid", t)
     if (
-        re.search(r"allerg|intoleran|avoid |without |can.t eat|\bno |[- ]free\b", t)
+        re.search(
+            r"allerg|intoleran|avoid |without |can.t eat|\bno (?!more than)|[- ]free\b",
+            t,
+        )
         and not parse(t).avoid
     ):
         return "Which allergy should I check? I can verify dairy, egg, soy, peanut, tree nut, gluten and shellfish."
-    if "usual" in t:
-        if not last:
+    if "usual" in t or t in ("hello", "hi", "hey"):
+        usual = favourite(s)
+        if t in ("hello", "hi", "hey"):
+            if not usual:
+                return "Which dish or cuisine sounds good?"
+            return f"Your usual {usual['name']} from {c.restaurants[usual['restaurant_id']]['name']}? Say ‘my usual’ to preview it."
+        if not usual:
             return "What would you like for your first order?"
-        d = s["orders"][last]["items"][0]
+        d = usual
         await call(
             "add_to_cart",
             dish_id=d["id"],
@@ -274,15 +319,47 @@ async def decide(token, turn, call, emit):
             "max_total", p["budget"]
         ):
             return "That exceeds your meal budget. Would you like fewer portions?"
-        await call("add_to_cart", dish_id=old["id"], quantity=n, set_quantity=True)
+        await call(
+            "add_to_cart",
+            dish_id=old["id"],
+            quantity=n,
+            set_quantity=True,
+            limits=c.Limits(**parse(t).model_dump()).model_dump(),
+        )
         return await preview()
-    if t in ("something nice", "something", "food", "anything", "hi", "hello"):
+    if t in ("something nice", "something", "food", "anything") or re.search(
+        r"\b(?:or|ya)\b", t
+    ):
         return "Which dish or cuisine sounds good?"
+    if t == "suggest for now":
+        hour = (time.gmtime(time.time() + 19800)).tm_hour
+        t = (
+            "light breakfast idli"
+            if 5 <= hour < 11
+            else "light dinner"
+            if 18 <= hour < 23
+            else "street food"
+            if 15 <= hour < 18
+            else "vegetarian lunch"
+        )
     if edit:
         t = re.split(r" for | with ", t)[-1]
     if re.search(r"\b(vegan|halal|kosher)\b", t):
         return "The catalogue cannot verify that restriction. Can I help with another request?"
     i = parse(t)
+    if (
+        re.search(r"\b(?:and|plus|aur)\b", t)
+        and not i.avoid
+        and len(
+            set(
+                re.findall(
+                    r"\b(?:dosa|idli|biryani|pizza|lassi|samosa|thali|rice)\b", t
+                )
+            )
+        )
+        > 1
+    ):
+        return "Which dish should I add first? You can add another from the same restaurant."
     if not (
         i.dish
         or i.cuisine
@@ -297,6 +374,8 @@ async def decide(token, turn, call, emit):
         i = await groq(t, emit)
         if i:
             i.avoid += fallback.avoid
+            if fallback.quantity != 1:
+                i.quantity = fallback.quantity
             i.max_total = min(i.max_total, fallback.max_total)
             i.minutes = min(i.minutes, fallback.minutes)
         if not i or not (

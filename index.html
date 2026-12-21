@@ -5,7 +5,7 @@
 </style>
 <header><strong class="fill"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#e74d1b"/><path fill="#fff" d="M18 4Q19 17 32 18Q19 19 18 32Q17 19 4 18Q17 17 18 4"/></svg> Twiggy Genie</strong><button id="profile">Profile</button></header>
 <main><section class="fill"><div class="badge">GENIE · FOOD CONCIERGE</div><h1>What are you<br><em>craving today?</em></h1>
-<div id="prefs" class="muted"></div><div class="chips"><button>Spicy under ₹300 in 30 min</button><button>Masala dosa</button><button>A dessert under ₹150</button><button>My usual</button></div>
+<div id="prefs" class="muted"></div><div class="chips"><button>Spicy under ₹300 in 30 min</button><button>Masala dosa</button><button>A dessert under ₹150</button><button>My usual</button><button>Suggest for now</button></div>
 <div id="log" aria-live="polite"></div>
 <form id="chat"><input class="fill" required maxlength="800" id="msg" placeholder="Ask Genie for a meal…" aria-label="Message"><button type="button" id="voice">Voice</button><button class="hot">Send ↑</button></form>
 <p><small>Simulated orders · Unfamiliar requests may be sent to Groq. <label><input type="checkbox" id="read"> Read aloud</label></small></p></section>
@@ -83,12 +83,20 @@ async function watch(){
  if(watching)return
  watching=true
  try{
+ for(let attempt=0;attempt<5;attempt++){
+ let active=false
+ try{
  let r=await fetch('/api/events',{headers:{Authorization:'Bearer '+token}})
  let buf=''
  for await(let part of r.body.pipeThrough(new TextDecoderStream())){
  let lines=(buf+part).split('\n');buf=lines.pop()
- for(let l of lines)if(l.startsWith('data: ')){let o=JSON.parse(l.slice(6));let text='Order '+o.order_id+' · '+o.status.replaceAll('_',' ');$('track').textContent=text;if(text!==last)put($('log'),text,'p','muted');last=text}
+ for(let l of lines)if(l.startsWith('data: ')){let o=JSON.parse(l.slice(6));active=!['DELIVERED','CANCELLED'].includes(o.status);let text='Order '+o.order_id+' · '+o.status.replaceAll('_',' ');$('track').textContent=text;if(text!==last)put($('log'),text,'p','muted');last=text}
  }
+ if(r.ok&&!active)return
+ }catch(e){if(attempt===4)throw e}
+ await new Promise(resolve=>setTimeout(resolve,1000*2**attempt))
+ }
+ $('track').textContent='Live updates paused. Type track to refresh.'
  }finally{watching=false}
 }
 init().catch(e=>put($('log'),e.message))
