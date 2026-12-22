@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/production-check.yml, hosted_eval.py, independent_eval.py, audit_catalogue.py]
+    paths: [.github/workflows/production-check.yml, hosted_eval.py, independent_eval.py, audit_catalogue.py, contract_check.py]
 permissions:
   contents: read
 jobs:
@@ -51,3 +51,4 @@ jobs:
           uv run python inventory_check.py
           uv run python dialogue.py
           uv run python smoke.py
+          uv run python contract_check.py

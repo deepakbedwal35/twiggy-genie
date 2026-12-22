@@ -191,6 +191,7 @@ mcp = server.streamable_http_app()
 @asynccontextmanager
 async def lifespan(app):
     await asyncio.to_thread(c.setup)
+    await asyncio.to_thread(c.seed_demo)
     async with server.session_manager.run():
         yield
 

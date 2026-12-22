@@ -10,6 +10,46 @@ Set BASE_URL to https://twiggy-genie-gamma-one.vercel.app for the remote tests. 
 
 Order simulated meals from six Indian cities through a web chat or a remote MCP client. The catalogue has 120 restaurants and 3,000 dishes. No real payment or delivery occurs.
 
+## Try it as a reviewer
+
+| Route | How |
+|---|---|
+| Guest | Open the [live demo](https://twiggy-genie-gamma-one.vercel.app/). A guest profile starts automatically. |
+| Test login | Profile → `judge@example.com` / `twiggy-demo-2026` (veg, no peanuts, Bengaluru, ₹3,000 budget) |
+| MCP token | `POST /api/eval/token`, then use the token as a bearer at `/mcp`. See [Connect a client](#connect-a-client). |
+
+The test login is shared and holds simulated data only. Use a guest or your own account for an isolated cart.
+
+## Feature status
+
+| Item | Status | Where |
+|---|---|---|
+| M1 Auth and profile | Done | `commerce.py`, `main.py` |
+| M2 Commerce API, ETA, lifecycle, closed venues | Done | `commerce.py` |
+| M3 Eight typed MCP tools with per-user auth | Done | `main.py` |
+| M4 Multi-turn agent, clarifying questions, preview before “yes” | Done | `agent.py`, `intents.py`, `matching.py` |
+| M5 Allergy, diet, ₹2,000 and injected-text guardrails in code | Done | `commerce.py` |
+| M6 Evals on all 40 sample intents | Done, 35/40 | `evaluate.py`, `independent_eval.py` |
+| G1 Streaming with tool trace | Done | `agent.py`, `index.html` |
+| G2 “My usual” from past orders | Done | `agent.py` |
+| G3 Live tracking over SSE | Done | `main.py` |
+| Bonus: voice, Hinglish, time-of-day suggestions | Done. Voice needs a supported browser. | `index.html`, `intents.py`, `agent.py` |
+| Bonus: group orders, weather suggestions | Not built | |
+
+Known limits: five sample intents ask for dishes the catalogue does not have. Requests for several dishes at once are handled one at a time. Long test runs from one network in India saw occasional dropped connections to the US region. The earlier run from GitHub Actions saw none.
+
+## AI usage log
+
+AI tools are allowed in this round and were used heavily.
+
+| Date | Tool | Used for |
+|---|---|---|
+| 21 Dec | ChatGPT (Codex) | Plan, first implementation, tests, evaluators, deployment and documentation |
+| 22 Dec | Claude Code | Testing real conversations, finding and fixing parsing and search bugs, new tests, deployment and documentation |
+| Runtime | Groq `openai/gpt-oss-20b` | Reads preferences from unfamiliar phrases only. It cannot add dishes or place orders. |
+
+One example of AI output that was wrong: the first version searched from spice level 1, which hid 430 dishes with level 0. Conversation tests exposed it. While fixing it, a swap for “something less spicy” began to return a dessert, which the existing dialogue test caught.
+
 ## Two benchmarks, two different questions
 
 Both use the same 40 original v1 cases and the [live deployment](https://twiggy-genie-gamma-one.vercel.app/). Each run starts with a fresh identity per case. These are project measurements, not an official competition score.
@@ -89,6 +129,7 @@ Install Python 3.12 and uv. From the repository root run
 ```sh
 uv sync --frozen --python 3.12
 uv run python seed.py
+cp .env.example .env   # optional, for Groq or PostgreSQL
 uv run uvicorn main:app --port 8000
 ```
 
@@ -130,7 +171,7 @@ uv run python dialogue.py
 uv run python evaluate.py
 ```
 
-The last three scripts accept BASE_URL. The smoke test uses the official MCP Python SDK over HTTP. It checks authentication, tool schemas, invalid IDs, replay, tracking and cancellation. Dialogue exercises actual high-value approvals, swaps, refusal, unsupported restrictions and stale IDs.
+Run `uv run python contract_check.py` for the required endpoints, tool names and guardrails. All scripts accept BASE_URL. The smoke test uses the official MCP Python SDK over HTTP. It checks authentication, tool schemas, invalid IDs, replay, tracking and cancellation. Dialogue exercises actual high-value approvals, swaps, refusal, unsupported restrictions and stale IDs.
 
 ### Measured local results
 

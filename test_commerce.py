@@ -135,6 +135,13 @@ def test_password(token):
         c.issue(login=c.Login(email=a.email, password="wrong-password"))
 
 
+def test_demo_login_is_created_once(token):
+    c.seed_demo()
+    c.seed_demo()
+    with c.user(c.issue(login=c.Login(**c.DEMO))["token"]) as s:
+        assert s["profile"]["diet"] == "veg"
+
+
 def test_meal_limits(token):
     with pytest.raises(c.Reject):
         call(token, "add_to_cart", dish_id="D0001", limits=dict(max_total=200))

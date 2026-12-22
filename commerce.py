@@ -175,6 +175,24 @@ def setup():
         )
 
 
+# Public credentials for reviewers. The account holds simulated data only.
+DEMO = dict(email="judge@example.com", password="twiggy-demo-2026")
+
+
+def seed_demo():
+    """Create the documented reviewer login once per database."""
+    with db(read=True) as c:
+        if c.execute(
+            sql("SELECT 1 FROM users WHERE email=?"), (DEMO["email"],)
+        ).fetchone():
+            return
+    profile = Profile(city="Bengaluru", diet="veg", allergens=["peanut"], budget=3000)
+    try:
+        issue(profile, Login(**DEMO))
+    except Reject:
+        pass  # Another replica created it first.
+
+
 def permit(identity, limit=20):
     minute = int(time.time() // 60)
     with db() as conn:
