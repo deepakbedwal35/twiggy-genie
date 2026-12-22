@@ -58,6 +58,30 @@ uv run python independent_eval.py
 
 The original runner saves `production.json` and `production-retries.json`. The independent runner saves `independent-results.json`, including per-field decisions, tool names, response text, timing and separate controls. Set `AUDIT_OUTPUT` to choose another path. Neither script needs operator credentials or a Groq key.
 
+## Reliability update (22 December, not yet deployed)
+
+The production figures above describe the earlier deployed version. These changes were measured on a local server without Groq.
+
+| Check | Before | After |
+|---|---:|---:|
+| Meal from a named venue plus a budget | 0/56 | 56/56 |
+| Named dish from a named venue | 46/56 | 56/56 |
+| Catalogue dishes hidden from default search | 430 | 0 |
+| Original task benchmark | 35/40 | 35/40 |
+| Independent audit | 38 passed, 2 untested | 38 passed, 2 untested |
+| Measured constraint violations | 0 | 0 |
+
+- Spice level 0 is now searchable. The old minimum of 1 hid 430 dishes, including most desserts.
+- Venue names are removed before dish parsing, so “Dosa Junction 7” is no longer read as a dosa request.
+- Dishes are recognised from the catalogue. An exact name beats a longer one.
+- “Not spicy”, “no chicken”, “non veg”, “3 idli” and “for 300” are parsed correctly.
+- “Yes, please” and “go ahead” count as consent. “Ok” shows the quote again. “Yes but make it two” never orders.
+- “Cancel” refuses an open quote without cancelling an earlier order.
+- A reused confirmation names the order it already placed, so a client can recover after a lost response.
+- Open requests and swaps choose a meal before a sweet.
+
+The venue check covers every second open venue. See `test_conversations.py`.
+
 ## Run locally
 
 Install Python 3.12 and uv. From the repository root run
