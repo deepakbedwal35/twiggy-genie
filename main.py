@@ -125,13 +125,13 @@ def search_restaurants(
     max_price: int = 100000,
     min_rating: float = 0,
     max_eta: int = 9999,
-    min_spice: int = Field(default=1, ge=1, le=5),
-    max_spice: int = Field(default=5, ge=1, le=5),
+    min_spice: int = Field(default=0, ge=0, le=5),
+    max_spice: int = Field(default=5, ge=0, le=5),
     exclude_allergens: list[str] = [],
     diet: Literal["veg", "nonveg", "jain", "eggetarian"] = "nonveg",
     per_restaurant: int = Field(default=3, ge=1, le=25),
 ) -> Results:
-    """Open venues and top dishes filtered by profile plus optional stricter diet, allergens and spice (1-5). Prices in INR, ETA in minutes. Query matches dish, cuisine or venue keywords."""
+    """Open venues and top dishes filtered by profile plus optional stricter diet, allergens and spice (0-5). Prices in INR, ETA in minutes. Query matches dish, cuisine or venue keywords."""
     return Results(**run("search_restaurants", locals()))
 
 

@@ -52,7 +52,7 @@ async function ask(t){
  if(!count)trace.remove()
  if($('read').checked)speechSynthesis.speak(new SpeechSynthesisUtterance(out.textContent))
  await bag()
- }catch(e){out.textContent=e.message}finally{busy=false;$('msg').focus()}
+ }catch(e){out.textContent=e instanceof TypeError?'Connection lost. Check your bag and type track before ordering again.':e.message;await bag().catch(()=>{})}finally{busy=false;$('msg').focus()}
 }
 $('chat').onsubmit=e=>{e.preventDefault();ask($('msg').value)}
 document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>ask(b.textContent))

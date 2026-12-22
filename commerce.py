@@ -342,7 +342,7 @@ def act(s, op, **a):
         )
     if op == "search_restaurants":
         words = a.get("query", "").lower().split()
-        minimum = max(a.get("min_spice", 1), 4 if "spicy" in words else 1)
+        minimum = max(a.get("min_spice", 0), 4 if "spicy" in words else 0)
         words = [x for x in words if x != "spicy"]
         blocked = Profile(
             **(p | dict(allergens=a.get("exclude_allergens", [])))
@@ -439,6 +439,11 @@ def act(s, op, **a):
         return b | s["preview"]
     if op == "place_order":
         v = s["preview"]
+        used = s.get("used") or {}
+        require(
+            used.get("confirmation") != key(a["confirmation_id"]),
+            f"Confirmation already used for order {used.get('order_id')}. Track that order instead of ordering again.",
+        )
         require(
             v
             and v["confirmation_id"] == a["confirmation_id"]
@@ -453,6 +458,7 @@ def act(s, op, **a):
         i = secrets.token_hex(8)
         o = dict(**b, order_id=i, created=time.time())
         s["orders"][i] = o
+        s["used"] = dict(confirmation=key(a["confirmation_id"]), order_id=i)
         s.update(cart={}, preview=None, limits={}, prefs={})
         return o | dict(status="PLACED")
     if op in ("track_order", "cancel_order"):

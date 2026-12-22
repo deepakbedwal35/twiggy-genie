@@ -10,7 +10,7 @@ from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field
 
 import commerce as c
-from intents import groq, parse
+from intents import NUMBER, NUMBERS, excludes_unknown, groq, parse
 from matching import select_meal
 
 
@@ -50,19 +50,48 @@ def favourite(state):
         return seen[count.most_common(1)[0][0]]
 
 
-ACCEPT = {"yes", "haan", "ha", "confirm", "yes please"}
-DECLINE = {"no", "nope", "stop"}
+ACCEPT = {
+    "yes", "yeah", "yep", "yup", "haan", "ha", "haan ji", "sure", "confirm",
+    "yes please", "yes confirm", "confirm order", "go ahead", "yes go ahead",
+    "sure go ahead", "place order", "place the order", "yes place order",
+    "yes place the order",
+}  # fmt: skip
+# Friendly but not consent. These show the quote again instead of ordering.
+UNSURE = {"ok", "okay", "k", "hmm", "fine", "alright", "cool", "done", "great", "nice"}
+DECLINE = {"no", "nope", "stop", "nahi", "no thanks", "no thank you", "not now"}
+THANKS = {"thanks", "thank you", "thank you so much", "thx"}
+CANCEL = re.compile(
+    r"(?:please |pls |can you |i want to )?cancel(?: it| that| this| (?:my |the )?(?:last )?order)?(?: please)?"
+)
+TRACK = re.compile(
+    r"track\b.*|(?:where(?: is|'s|s)|status of|what is the status of) my (?:order|food)|(?:my )?order status|status"
+)
+
+
+def tidy(text):
+    """Lowercase and drop punctuation that does not change the meaning."""
+    t = re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip(" .!?,")
+    simple = re.sub(r"[,.!?]", "", t)
+    if simple in ACCEPT | UNSURE | DECLINE | THANKS:
+        return simple
+    # "yes but make it two" is a change request, never consent.
+    return re.sub(r"^(?:yes|yeah|ok|okay|sure|haan)[, ]+(?:but |and )?(?=\w)", "", t)
 
 
 def begin_turn(token, text):
     """Consume pending suggestions once and invalidate an explicitly refused quote."""
     with c.user(token, read=text in ACCEPT) as state:
         if text in ACCEPT:
-            return state, None
+            return state, None, False
         state["stage"] = None
-        if text in DECLINE:
+        # A bare "cancel" while a quote is open refuses that quote. It must not
+        # cancel an earlier order.
+        declined = text in DECLINE or (
+            text in ("cancel", "cancel it", "cancel that") and bool(state["preview"])
+        )
+        if declined:
             state["preview"] = None
-        return state, state.pop("alternative", None)
+        return state, state.pop("alternative", None), declined
 
 
 def save_dialogue(token, **updates):
@@ -71,8 +100,8 @@ def save_dialogue(token, **updates):
 
 
 async def decide(token, turn, call, emit):
-    t = turn.text.strip().lower().rstrip(".!")
-    s, alternative = await asyncio.to_thread(begin_turn, token, t)
+    t = tidy(turn.text)
+    s, alternative, declined = await asyncio.to_thread(begin_turn, token, t)
     p = s["profile"]
     last = next(reversed(s["orders"]), None)
     v = s["preview"]
@@ -85,6 +114,11 @@ async def decide(token, turn, call, emit):
         emit(dict(preview=b))
         return summary(b) + ". Place this order? Reply yes to confirm."
 
+    if t in ACCEPT and s.get("alternative") and not stage:
+        # "yes" to a suggested substitute only adds it and shows a quote.
+        alternative = s["alternative"]
+        await asyncio.to_thread(save_dialogue, token, alternative=None)
+        t = "try it"
     if t in ACCEPT:
         k = turn.confirmation_id
         if not k or not v or v["confirmation_id"] != k or not stage or stage[0] != k:
@@ -104,7 +138,7 @@ async def decide(token, turn, call, emit):
         o = await call("place_order", confirmation_id=k)
         emit(dict(order=o))
         return "Order placed. " + summary(o)
-    if t == "try it" and alternative:
+    if alternative and (t == "try it" or t in UNSURE):
         await call(
             "add_to_cart",
             dish_id=alternative[0],
@@ -113,20 +147,23 @@ async def decide(token, turn, call, emit):
         )
         await asyncio.to_thread(save_dialogue, token, prefs=alternative[2])
         return await preview()
-    if t in DECLINE:
+    if declined:
         return "No order placed. Your cart is saved."
-    if t in ("preview", "checkout", "check out"):
-        return await preview()
-    if t.startswith(("track", "cancel order", "cancel my order")):
+    if t in THANKS:
+        return "You’re welcome. Tell me when you’d like something else."
+    tracking = TRACK.fullmatch(t)
+    if tracking or CANCEL.fullmatch(t):
         if not last:
             return "No previous order found."
-        o = await call(
-            "track_order" if t.startswith("track") else "cancel_order", order_id=last
-        )
+        o = await call("track_order" if tracking else "cancel_order", order_id=last)
         emit(dict(order=o))
         return o["status"].replace("_", " ").title()
     cart = await call("view_cart")
     items = cart["items"]
+    if t in ("preview", "checkout", "check out") or t in UNSURE:
+        if items:
+            return await preview()
+        return "Your cart is empty. Which dish or cuisine would you like?"
     if t in ("cart", "show cart"):
         return summary(cart) if items else "Your cart is empty."
     if t in ("clear", "clear cart"):
@@ -136,13 +173,7 @@ async def decide(token, turn, call, emit):
     if re.search(r"\b(vegan|halal|kosher|sesame|mustard|celery|lupin|sulphites?)\b", t):
         return "I can’t verify that restriction from the catalogue. What else can I help with?"
     t = re.sub(r"can.t have|cannot have|intolerant to|allergy to", "avoid", t)
-    if (
-        re.search(
-            r"allerg|intoleran|avoid |without |can.t eat|\bno (?!more than)|[- ]free\b",
-            t,
-        )
-        and not parse(t).avoid
-    ):
+    if excludes_unknown(t):
         return "Which allergy should I check? I can verify dairy, egg, soy, peanut, tree nut, gluten and shellfish."
     if "usual" in t or t in ("hello", "hi", "hey"):
         usual = favourite(s)
@@ -177,18 +208,11 @@ async def decide(token, turn, call, emit):
         b = await call("add_to_cart", dish_id=old["id"], quantity=0)
         return await preview() if b["items"] else "Cart emptied."
     if t.startswith(("make it", "change quantity")) and "spicy" not in t:
-        n = next(
-            (
-                j
-                for j, w in enumerate(["zero", "one", "two", "three", "four", "five"])
-                if w in t.split()
-            ),
-            None,
-        )
-        if n is None and t.split()[-1].isdigit():
-            n = int(t.split()[-1])
-        if not n:
-            return "How many portions would you like?"
+        found = re.search(rf"\b({NUMBER})\b", t)
+        raw = found[1] if found else "zero"
+        n = int(raw) if raw.isdigit() else 2 if raw == "do" else NUMBERS.index(raw)
+        if not 1 <= n <= 100:
+            return "How many portions would you like? I can order 1 to 100."
         if cart["total"] + (n - old["quantity"]) * old["price"] > prefs.get(
             "max_total", p["budget"]
         ):

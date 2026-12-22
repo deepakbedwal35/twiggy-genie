@@ -3,6 +3,27 @@
 import asyncio
 
 import commerce as c
+from intents import FULL_NAMES, base_name
+
+
+# The catalogue has no course field, so sweets are listed by name.
+SWEETS = {
+    "gulab jamun",
+    "rasmalai",
+    "fruit custard",
+    "peanut chikki",
+    "chocolate brownie",
+}
+
+
+SWEET_WORDS = {word for name in SWEETS for word in name.split()} | {"sweet", "dessert"}
+
+
+def unasked_sweet(dish, intent):
+    """Offer a sweet instead of a meal only when nothing savoury fits."""
+    if intent.dish or intent.cuisine.lower().startswith("dessert"):
+        return False
+    return base_name(dish["name"]) in SWEETS
 
 
 async def select_meal(token, call, i, p, cart, old, edit, less_spicy):
@@ -21,12 +42,14 @@ async def select_meal(token, call, i, p, cart, old, edit, less_spicy):
         max_eta=i.minutes,
         diet=diet,
         exclude_allergens=avoid,
-        min_spice=4 if i.spicy and not edit else 1,
+        min_spice=4 if i.spicy and not edit else 0,
         per_restaurant=25,
     )
     candidates = []
     for r in results["restaurants"]:
-        if i.restaurant and r["name"].lower() != i.restaurant.lower():
+        name = r["name"].lower()
+        asked = i.restaurant.lower()
+        if asked and name != asked and not name.startswith(asked + " "):
             continue
         if (
             items
@@ -42,6 +65,8 @@ async def select_meal(token, call, i, p, cart, old, edit, less_spicy):
             ):
                 continue
             if i.spicy and not edit and d["spice_level"] < 4:
+                continue
+            if i.not_spicy and not edit and d["spice_level"] > 3:
                 continue
             if edit and (
                 d["id"] == old["id"]
@@ -68,9 +93,15 @@ async def select_meal(token, call, i, p, cart, old, edit, less_spicy):
         if not edit and not items and (i.dish or i.cuisine):
             return await offer_alternative(token, call, i, p, remaining, diet, avoid)
         return f"I couldn’t find a safe match within ₹{remaining} in {p['city']}. Would you like another dish?"
+    similar = set(base_name(old["name"]).split()) if edit else set()
     d = min(
         fits,
         key=lambda d: (
+            unasked_sweet(d, i) and not (edit and base_name(old["name"]) in SWEETS),
+            # A swap stays close to the dish it replaces.
+            -len(similar.intersection(base_name(d["name"]).split())),
+            # An exact dish name beats a longer one that merely contains it.
+            i.dish in FULL_NAMES and base_name(d["name"]) != i.dish,
             d["spice_level"] if i.mild else 0,
             -d["rating"],
             d["eta_minutes"],
@@ -96,7 +127,8 @@ def rank_substitutes(options, request, budget, quantity):
 
     def rank(d):
         shared = len(wanted.intersection(d["name"].lower().split()))
-        return (-shared, -d["rating"], d["price"], d["eta_minutes"])
+        sweet = base_name(d["name"]) in SWEETS and not wanted & SWEET_WORDS
+        return (-shared, sweet, -d["rating"], d["price"], d["eta_minutes"])
 
     eligible = [
         d for r in options for d in r["matches"] if d["price"] * quantity <= budget
@@ -116,7 +148,7 @@ async def offer_alternative(token, call, i, profile, remaining, diet, avoid):
         max_eta=i.minutes,
         diet=diet,
         exclude_allergens=avoid,
-        min_spice=4 if i.spicy else 1,
+        min_spice=4 if i.spicy else 0,
         per_restaurant=25,
     )
     options = response["restaurants"]
