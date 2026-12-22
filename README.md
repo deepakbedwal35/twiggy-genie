@@ -58,9 +58,9 @@ uv run python independent_eval.py
 
 The original runner saves `production.json` and `production-retries.json`. The independent runner saves `independent-results.json`, including per-field decisions, tool names, response text, timing and separate controls. Set `AUDIT_OUTPUT` to choose another path. Neither script needs operator credentials or a Groq key.
 
-## Reliability update (22 December, not yet deployed)
+## Reliability update (22 December)
 
-The production figures above describe the earlier deployed version. These changes were measured on a local server without Groq.
+The production benchmark figures above were measured on the earlier version. These changes are now deployed and were measured on a local server without Groq.
 
 | Check | Before | After |
 |---|---:|---:|

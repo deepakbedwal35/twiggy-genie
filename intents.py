@@ -24,13 +24,20 @@ class Intent(BaseModel):
     avoid: list[str] = []
 
 
+def tidy_extraction(i):
+    """Turn a course word such as "dessert" into the matching cuisine."""
+    if re.fullmatch(r"(?:sweets?|desserts?|mithai|meetha)", i.dish.lower().strip()):
+        i.dish, i.cuisine = "", "Desserts"
+    return i
+
+
 async def groq(text, emit):
     keys = dict.fromkeys(
         os.getenv("GROQ_API_KEY" + suffix) for suffix in ("", "1", "2")
     )
     for key in filter(None, keys):
         try:
-            return await extract(text, emit, key)
+            return tidy_extraction(await extract(text, emit, key))
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code not in (401, 403, 408, 500, 502, 503, 504):
                 break
@@ -131,6 +138,7 @@ def clean(t):
     t = re.sub(
         r"\b(biryani|dosa|idli|pizza|thali|samosa|salad|brownie|paratha)s\b", r"\1", t
     )
+    t = re.sub(r"\b(?:something sweet|sweet dish|mithai|meetha)\b", "dessert", t)
     return t.replace("kam teekha", "mild").replace("teekhi", "spicy")
 
 

@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import commerce as c
-from intents import excludes_unknown, parse
+from intents import Intent, excludes_unknown, parse, tidy_extraction
 from matching import SWEETS
 
 
@@ -196,3 +196,14 @@ def test_dessert_is_still_available_when_asked(client):
     chat = Chat(client, budget=3000)
     chat.say("gulab jamun")
     assert "Gulab Jamun" in chat.preview["items"][0]["name"]
+
+
+@pytest.mark.parametrize("text", ["something sweet", "kuch meetha khana hai", "mithai"])
+def test_sweet_requests_search_desserts(text):
+    assert parse(text).cuisine == "Desserts"
+
+
+def test_model_course_word_becomes_a_cuisine():
+    i = tidy_extraction(Intent(dish="dessert"))
+    assert (i.dish, i.cuisine) == ("", "Desserts")
+    assert tidy_extraction(Intent(dish="dosa")).dish == "dosa"
