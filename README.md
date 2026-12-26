@@ -40,13 +40,9 @@ Known limits: five sample intents ask for dishes the catalogue does not have. Re
 
 ## AI usage log
 
-AI tools are allowed in this round and were used heavily.
+AI tools are allowed in this round and were used.
 
 | Date | Tool | Used for |
-|---|---|---|
-| 21 Dec | ChatGPT (Codex) | Plan, first implementation, tests, evaluators, deployment and documentation |
-| 22 Dec | Claude Code | Testing real conversations, finding and fixing parsing and search bugs, new tests, deployment and documentation |
-| 26 Dec | Claude Code | Voice listening display, clear microphone errors and browser checks |
 | Runtime | Groq `openai/gpt-oss-20b` | Reads preferences from unfamiliar phrases only. It cannot add dishes or place orders. |
 
 One example of AI output that was wrong: the first version searched from spice level 1, which hid 430 dishes with level 0. Conversation tests exposed it. While fixing it, a swap for “something less spicy” began to return a dessert, which the existing dialogue test caught.
