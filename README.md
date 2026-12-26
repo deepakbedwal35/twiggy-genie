@@ -33,7 +33,7 @@ The test login is shared and holds simulated data only. Use a guest or your own 
 | G1 Streaming with tool trace | Done | `agent.py`, `index.html` |
 | G2 “My usual” from past orders | Done | `agent.py` |
 | G3 Live tracking over SSE | Done | `main.py` |
-| Bonus: voice, Hinglish, time-of-day suggestions | Done. Voice needs a supported browser. | `index.html`, `intents.py`, `agent.py` |
+| Bonus: voice, Hinglish, time-of-day suggestions | Done. Voice shows a listening light, timer and live words. It needs a supported browser. | `index.html`, `intents.py`, `agent.py` |
 | Bonus: group orders, weather suggestions | Not built | |
 
 Known limits: five sample intents ask for dishes the catalogue does not have. Requests for several dishes at once are handled one at a time. Long test runs from one network in India saw occasional dropped connections to the US region. The earlier run from GitHub Actions saw none.
@@ -46,6 +46,7 @@ AI tools are allowed in this round and were used heavily.
 |---|---|---|
 | 21 Dec | ChatGPT (Codex) | Plan, first implementation, tests, evaluators, deployment and documentation |
 | 22 Dec | Claude Code | Testing real conversations, finding and fixing parsing and search bugs, new tests, deployment and documentation |
+| 26 Dec | Claude Code | Voice listening display, clear microphone errors and browser checks |
 | Runtime | Groq `openai/gpt-oss-20b` | Reads preferences from unfamiliar phrases only. It cannot add dishes or place orders. |
 
 One example of AI output that was wrong: the first version searched from spice level 1, which hid 430 dishes with level 0. Conversation tests exposed it. While fixing it, a swap for “something less spicy” began to return a dessert, which the existing dialogue test caught.
@@ -135,7 +136,7 @@ uv run uvicorn main:app --port 8000
 
 Open [Genie](http://127.0.0.1:8000). The demo starts with a guest profile. Open Profile to sign up, log in, set coordinates, list allergies or change your budget. Use synthetic addresses for testing. For optional language interpretation, set GROQ_API_KEY and GROQ_MODEL in a local .env file. The tested model was openai/gpt-oss-20b. Unrecognized utterances can be sent to Groq. The catalogue and token are excluded.
 
-Try “spicy under ₹300 in 30 minutes” in Bengaluru. Expand the trace. Reply “no” to decline or “yes” to order. Use “track” or “cancel order” before preparation. For edits, clear your bag, set the budget to ₹5,000, then try “masala dosa”, “make it two”, “swap the dosa for something less spicy” and “make it 7”. The first yes asks again above ₹2,000. A second yes submits. Voice dictation fills the input on supported browsers. Read aloud uses speech synthesis. Basic Hinglish includes “teekha” and “haan”. “My usual” recalls the most frequently ordered eligible dish, excluding cancelled orders. “Suggest for now” chooses a breakfast, lunch, snack or dinner search using India time.
+Try “spicy under ₹300 in 30 minutes” in Bengaluru. Expand the trace. Reply “no” to decline or “yes” to order. Use “track” or “cancel order” before preparation. For edits, clear your bag, set the budget to ₹5,000, then try “masala dosa”, “make it two”, “swap the dosa for something less spicy” and “make it 7”. The first yes asks again above ₹2,000. A second yes submits. Press Voice to dictate: a listening light and timer appear and your words fill the input as you speak. Press Stop, check the text, then Send. Speech alone never sends or orders. The browser's speech service may process audio online. Read aloud uses speech synthesis. Basic Hinglish includes “teekha” and “haan”. “My usual” recalls the most frequently ordered eligible dish, excluding cancelled orders. “Suggest for now” chooses a breakfast, lunch, snack or dinner search using India time.
 
 ## Connect a client
 
